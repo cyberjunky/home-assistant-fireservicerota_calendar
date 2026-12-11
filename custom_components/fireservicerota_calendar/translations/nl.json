@@ -237,7 +237,13 @@
       "message": "Terugkerende afspraken worden niet ondersteund: voeg elke periode apart toe."
     },
     "not_an_exception": {
-      "message": "Alleen periodes die je zelf hebt ingesteld kun je wijzigen of verwijderen, niet het vaste rooster of een kazernedienst."
+      "message": "Deze afspraak hoort niet bij deze agenda: vernieuw de agenda en probeer het opnieuw."
+    },
+    "recurring_not_deletable": {
+      "message": "Dit is je vaste rooster, dat hier niet verwijderd kan worden. Wil je dan niet beschikbaar zijn: wijzig de afspraak en geef hem de titel \"Niet beschikbaar\", of voeg een nieuwe afspraak met die titel toe."
+    },
+    "standby_duty_not_changeable": {
+      "message": "Een kazernedienst kan hier niet gewijzigd worden: regel een dienstruil in BrandweerRooster."
     }
   }
 }

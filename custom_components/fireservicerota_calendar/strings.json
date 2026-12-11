@@ -237,7 +237,13 @@
       "message": "Repeating events are not supported: add each period on its own."
     },
     "not_an_exception": {
-      "message": "Only periods you set yourself can be changed or deleted, not the recurring schedule or standby duty."
+      "message": "This event isn't one of this calendar's: refresh the calendar and try again."
+    },
+    "recurring_not_deletable": {
+      "message": "This is your recurring schedule, which can't be deleted here. To be unavailable then, edit the event and give it the title \"Niet beschikbaar\", or add a new event with that title."
+    },
+    "standby_duty_not_changeable": {
+      "message": "Standby duty can't be changed here: arrange a duty exchange in BrandweerRooster."
     }
   }
 }

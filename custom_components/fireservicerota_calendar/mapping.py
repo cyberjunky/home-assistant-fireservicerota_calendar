@@ -138,20 +138,34 @@ def is_shown(interval: ScheduleInterval) -> bool:
     return interval.available or interval.kind is not IntervalKind.RECURRING
 
 
-def interval_uid(interval: ScheduleInterval) -> str | None:
-    """Only exceptions can be changed or deleted, so only they get a uid."""
-    if interval.kind is not IntervalKind.EXCEPTION:
-        return None
-    return f"{interval.start.isoformat()}/{interval.end.isoformat()}"
+@dataclass(frozen=True, slots=True)
+class EventId:
+    """What an event of the calendar is: its kind and its period."""
+
+    kind: IntervalKind
+    start: dt.datetime
+    end: dt.datetime
 
 
-def parse_uid(uid: str) -> tuple[dt.datetime, dt.datetime] | None:
-    """The period of an event uid, or None if it is not one of ours."""
-    start, sep, end = uid.partition("/")
-    if not sep:
+def interval_uid(interval: ScheduleInterval) -> str:
+    """The uid of an interval's event: its kind and its period."""
+    return f"{interval.kind.value}/{interval.start.isoformat()}/{interval.end.isoformat()}"
+
+
+def parse_uid(uid: str) -> EventId | None:
+    """What an event uid stands for, or None if it is not one of ours."""
+    parts = uid.split("/")
+    if len(parts) == 2:
+        # Before 0.2.2 only exceptions had a uid, without the kind
+        parts = [IntervalKind.EXCEPTION.value, *parts]
+    if len(parts) != 3:
         return None
     try:
-        return dt.datetime.fromisoformat(start), dt.datetime.fromisoformat(end)
+        return EventId(
+            IntervalKind(parts[0]),
+            dt.datetime.fromisoformat(parts[1]),
+            dt.datetime.fromisoformat(parts[2]),
+        )
     except ValueError:
         return None
 

@@ -15,12 +15,17 @@ from homeassistant.const import CONF_TOKEN, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.typing import WebSocketGenerator
+from pytest_homeassistant_custom_component.typing import (
+    ClientSessionGenerator,
+    WebSocketGenerator,
+)
 
 from .conftest import at
 
 ENTITY_ID = "calendar.kazerne_noord_availability"
-EXCEPTION_UID = "2026-12-12T14:00:00+01:00/2026-12-12T18:00:00+01:00"
+EXCEPTION_UID = "exception/2026-12-12T14:00:00+01:00/2026-12-12T18:00:00+01:00"
+RECURRING_UID = "recurring/2026-12-12T00:00:00+01:00/2026-12-12T14:00:00+01:00"
+STANDBY_UID = "standby_duty/2026-12-13T08:00:00+01:00/2026-12-13T17:00:00+01:00"
 
 
 async def _events(hass: HomeAssistant, start: str, end: str) -> list[dict]:
@@ -282,3 +287,114 @@ async def test_unload(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> Non
     """The entry unloads."""
     assert await hass.config_entries.async_unload(loaded_entry.entry_id)
     assert loaded_entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_every_event_has_a_uid(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, hass_client: ClientSessionGenerator
+) -> None:
+    """Every event in the calendar view can be edited, so every event has a uid."""
+    client = await hass_client()
+    response = await client.get(
+        f"/api/calendars/{ENTITY_ID}",
+        params={"start": "2026-12-12T00:00:00+01:00", "end": "2026-12-14T00:00:00+01:00"},
+    )
+    events = await response.json()
+    assert [e["uid"] for e in events] == [RECURRING_UID, EXCEPTION_UID, STANDBY_UID]
+
+
+async def _ws(hass: HomeAssistant, hass_ws_client: WebSocketGenerator, message: dict) -> dict:
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"entity_id": ENTITY_ID, **message})
+    return await client.receive_json()
+
+
+async def test_edit_recurring_event_adds_a_change(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    mock_api: MagicMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Editing the recurring schedule makes a change for the new period, nothing is cleared."""
+    result = await _ws(
+        hass,
+        hass_ws_client,
+        {
+            "type": "calendar/event/update",
+            "uid": RECURRING_UID,
+            "event": {
+                "summary": "Not Available",
+                "dtstart": "2026-12-12T12:00:00+01:00",
+                "dtend": "2026-12-12T14:00:00+01:00",
+            },
+        },
+    )
+    assert result["success"]
+    mock_api.clear_availability.assert_not_called()
+    mock_api.set_availability.assert_called_once_with(
+        7,
+        at(12, 12),
+        at(12, 14),
+        False,
+        comments=None,
+        availability_code_id=None,
+        ignore_schedule_warnings=False,
+    )
+
+
+async def test_delete_recurring_event_explains(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    mock_api: MagicMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """The recurring schedule can't be deleted; the error says what to do instead."""
+    result = await _ws(
+        hass, hass_ws_client, {"type": "calendar/event/delete", "uid": RECURRING_UID}
+    )
+    assert not result["success"]
+    assert "Niet beschikbaar" in result["error"]["message"]
+    mock_api.clear_availability.assert_not_called()
+
+
+@pytest.mark.parametrize("message_type", ["calendar/event/delete", "calendar/event/update"])
+async def test_standby_duty_explains(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    mock_api: MagicMock,
+    hass_ws_client: WebSocketGenerator,
+    message_type: str,
+) -> None:
+    """Standby duty can't be changed here."""
+    message: dict = {"type": message_type, "uid": STANDBY_UID}
+    if message_type == "calendar/event/update":
+        message["event"] = {
+            "summary": "Niet beschikbaar",
+            "dtstart": "2026-12-13T08:00:00+01:00",
+            "dtend": "2026-12-13T17:00:00+01:00",
+        }
+    result = await _ws(hass, hass_ws_client, message)
+    assert not result["success"]
+    assert "duty exchange" in result["error"]["message"]
+    mock_api.set_availability.assert_not_called()
+    mock_api.clear_availability.assert_not_called()
+
+
+async def test_delete_with_old_uid(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    mock_api: MagicMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """A uid from before 0.2.2, without the kind, is a change of your own."""
+    result = await _ws(
+        hass,
+        hass_ws_client,
+        {
+            "type": "calendar/event/delete",
+            "uid": "2026-12-12T14:00:00+01:00/2026-12-12T18:00:00+01:00",
+        },
+    )
+    assert result["success"]
+    mock_api.clear_availability.assert_called_once_with(
+        7, at(12, 14), at(12, 18), ignore_schedule_warnings=False
+    )
