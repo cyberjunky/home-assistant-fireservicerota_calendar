@@ -84,9 +84,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: FireServiceRotaCalendarC
     )
 
     try:
-        memberships = await api.get_memberships()
+        stations = await async_get_stations(api)
         codes = await api.get_availability_codes()
-        stations = [await _async_station(api, membership) for membership in memberships]
     except FireServiceRotaAuthenticationError as err:
         raise ConfigEntryAuthFailed(
             translation_domain=DOMAIN, translation_key="auth_failed"
@@ -141,6 +140,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: FireServiceRotaCalendarC
     if sync is not None:
         await sync.async_start()
     return True
+
+
+async def async_get_stations(api: FireServiceRota) -> list[Station]:
+    """The stations of the user, with their names."""
+    return [await _async_station(api, membership) for membership in await api.get_memberships()]
 
 
 async def _async_station(api: FireServiceRota, membership: Membership) -> Station:

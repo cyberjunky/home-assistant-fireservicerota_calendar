@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+import pytest
 from aiofireservicerota import (
     FireServiceRotaAuthenticationError,
     FireServiceRotaConnectionError,
@@ -11,7 +12,7 @@ from aiofireservicerota import (
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_PASSWORD, CONF_TOKEN, CONF_URL, CONF_USERNAME
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.fireservicerota_calendar.const import (
@@ -32,12 +33,27 @@ USER_INPUT = {
 }
 
 
+SYNC_INPUT = {
+    CONF_SOURCE_CALENDAR: "calendar.personal",
+    CONF_MEMBERSHIP: "7",
+    CONF_LOOKAHEAD_DAYS: 60,
+    CONF_DEFAULT_AVAILABILITY: "unavailable",
+    CONF_IGNORE_WARNINGS: False,
+}
+
+
 async def test_user_flow(hass: HomeAssistant, mock_api: MagicMock) -> None:
-    """Signing in stores the tokens, not the password."""
+    """Sign in, then choose the calendar to sync from; tokens are stored, not the password."""
+    hass.states.async_set("calendar.personal", "off", {"friendly_name": "Persoonlijk"})
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert result["type"] is FlowResultType.FORM
 
     result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "sync"
+    assert result["description_placeholders"]["calendars"] == "Persoonlijk"
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], SYNC_INPUT)
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Brandweer@Example.com"
@@ -46,7 +62,30 @@ async def test_user_flow(hass: HomeAssistant, mock_api: MagicMock) -> None:
         CONF_USERNAME: "Brandweer@Example.com",
         CONF_TOKEN: TOKENS,
     }
+    assert result["options"] == SYNC_INPUT
     assert result["result"].unique_id == "www.brandweerrooster.nl:brandweer@example.com"
+
+
+async def test_user_flow_without_sync(hass: HomeAssistant, mock_api: MagicMock) -> None:
+    """The calendar can be left empty: nothing is synced."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    assert result["description_placeholders"]["calendars"] == "-"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {k: v for k, v in SYNC_INPUT.items() if k != CONF_SOURCE_CALENDAR}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert CONF_SOURCE_CALENDAR not in result["options"]
+
+
+async def test_user_flow_stations_unreadable(hass: HomeAssistant, mock_api: MagicMock) -> None:
+    """When the stations can't be read, setup finishes; the sync is set up later."""
+    mock_api.get_memberships.side_effect = FireServiceRotaConnectionError("timed out")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"] == {}
 
 
 async def test_user_flow_errors_then_success(hass: HomeAssistant, mock_api: MagicMock) -> None:
@@ -63,7 +102,7 @@ async def test_user_flow_errors_then_success(hass: HomeAssistant, mock_api: Magi
 
     mock_api.login.side_effect = None
     result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["step_id"] == "sync"
 
 
 async def test_user_flow_already_configured(
@@ -106,17 +145,14 @@ async def test_options(
     result = await hass.config_entries.options.async_init(loaded_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
 
-    options = {
-        CONF_SOURCE_CALENDAR: "calendar.kazerne_noord_availability",
-        CONF_MEMBERSHIP: "7",
-        CONF_LOOKAHEAD_DAYS: 30,
-        CONF_DEFAULT_AVAILABILITY: "unavailable",
-        CONF_IGNORE_WARNINGS: False,
-    }
-    result = await hass.config_entries.options.async_configure(result["flow_id"], options)
-    assert result["errors"] == {CONF_SOURCE_CALENDAR: "own_calendar"}
+    # The integration's own calendar can't be the source
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {**SYNC_INPUT, CONF_SOURCE_CALENDAR: "calendar.kazerne_noord_availability"},
+        )
 
-    options[CONF_SOURCE_CALENDAR] = "calendar.personal"
+    options = dict(SYNC_INPUT)
     result = await hass.config_entries.options.async_configure(result["flow_id"], options)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert loaded_entry.options == options

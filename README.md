@@ -51,12 +51,13 @@ Copy `custom_components/fireservicerota_calendar` to the `custom_components` fol
 
 1. **Settings → Devices & services → Add integration → FireServiceRota Calendar.**
 2. Choose BrandweerRooster or FireServiceRota, and sign in with the email address and password of the app.
+3. Choose the calendar to sync from. The step lists the calendars Home Assistant has. If yours isn't there yet, leave it empty, add your calendar as described below, and choose it later under **Configure**.
 
-You get a calendar for each station you belong to, such as `calendar.kazerne_noord_availability`.
+You get a calendar for each station you belong to, named after the station in BrandweerRooster, such as `calendar.kazerne_noord_availability`.
 
 ## Syncing from your own calendar
 
-First add your own calendar to Home Assistant, then select it in the options of this integration.
+First add your own calendar to Home Assistant, then select it when you set up this integration, or later under **Configure**.
 
 ### Step 1: add your calendar to Home Assistant
 
@@ -94,9 +95,9 @@ Home Assistant itself has no Outlook integration. There are two options:
 
 Any other calendar in Home Assistant works too, such as Nextcloud or Fastmail through CalDAV, or a [Local Calendar](https://www.home-assistant.io/integrations/local_calendar/).
 
-### Step 2: select it in the options
+### Step 2: select it
 
-**Settings → Devices & services → FireServiceRota Calendar → Configure:**
+In the last step of the setup, or later under **Settings → Devices & services → FireServiceRota Calendar → Configure**:
 
 | Option | What it does |
 |---|---|

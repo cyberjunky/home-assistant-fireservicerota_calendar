@@ -14,6 +14,23 @@
           "password": "Used once to sign in; it is not stored."
         }
       },
+      "sync": {
+        "title": "Sync from your own calendar",
+        "description": "Pick a calendar of your own: its events change your availability at the station. Use a separate calendar for this, not your main one.\n\nCalendars in Home Assistant now: {calendars}\n\nYours isn't there? Add it first, then choose it later under **Configure**:\n- **iCloud**: the CalDAV integration, URL `{icloud_url}`, with an app-specific password\n- **Google**: the Google Calendar integration\n- **Outlook**: the Remote Calendar integration with the calendar's published ICS link, or MS365 Calendar from HACS\n\nTitles: \"Niet beschikbaar\" or \"Unavailable\" make you unavailable, \"Beschikbaar\" or \"Available\" available; the name of an availability code, such as \"Vakantie\", sets that code. Leave the calendar empty to sync nothing.",
+        "data": {
+          "source_calendar": "Calendar to sync from",
+          "membership": "Station",
+          "lookahead_days": "Days ahead",
+          "default_availability": "Events with neither word in the title make you",
+          "ignore_schedule_warnings": "Save changes that leave the station short"
+        },
+        "data_description": {
+          "source_calendar": "A calendar of your own, such as iCloud (CalDAV), Google Calendar or Outlook (Remote Calendar or MS365). Not a FireServiceRota calendar.",
+          "membership": "The station whose availability the events change.",
+          "lookahead_days": "Events further ahead are synced when they come within this many days.",
+          "ignore_schedule_warnings": "When off, FireServiceRota refuses such a change and you get a notification."
+        }
+      },
       "reauth_confirm": {
         "title": "Sign in again",
         "description": "The sign-in of {username} stopped working. Enter the password again.",
@@ -34,8 +51,8 @@
   "options": {
     "step": {
       "init": {
-        "title": "Sync from a calendar",
-        "description": "Events in the calendar you pick change your availability. Leave the calendar empty to sync nothing. Titles: \"Niet beschikbaar\" or \"Unavailable\" make you unavailable, \"Beschikbaar\" or \"Available\" available; the name of an availability code, such as \"Vakantie\", sets that code.",
+        "title": "Sync from your own calendar",
+        "description": "Pick a calendar of your own: its events change your availability at the station. Use a separate calendar for this, not your main one.\n\nCalendars in Home Assistant now: {calendars}\n\nYours isn't there? Add it first, then choose it later under **Configure**:\n- **iCloud**: the CalDAV integration, URL `{icloud_url}`, with an app-specific password\n- **Google**: the Google Calendar integration\n- **Outlook**: the Remote Calendar integration with the calendar's published ICS link, or MS365 Calendar from HACS\n\nTitles: \"Niet beschikbaar\" or \"Unavailable\" make you unavailable, \"Beschikbaar\" or \"Available\" available; the name of an availability code, such as \"Vakantie\", sets that code. Leave the calendar empty to sync nothing.",
         "data": {
           "source_calendar": "Calendar to sync from",
           "membership": "Station",
@@ -50,9 +67,6 @@
           "ignore_schedule_warnings": "When off, FireServiceRota refuses such a change and you get a notification."
         }
       }
-    },
-    "error": {
-      "own_calendar": "Pick one of your own calendars, not a FireServiceRota calendar."
     },
     "abort": {
       "not_loaded": "The integration is not running. Fix the problem with it first."

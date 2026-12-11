@@ -14,6 +14,23 @@
           "password": "Wordt één keer gebruikt om in te loggen en niet bewaard."
         }
       },
+      "sync": {
+        "title": "Synchroniseren vanuit je eigen agenda",
+        "description": "Kies een eigen agenda: de afspraken daarin wijzigen je beschikbaarheid op de post. Gebruik hiervoor een aparte agenda, niet je hoofdagenda.\n\nAgenda's die Home Assistant nu heeft: {calendars}\n\nStaat de jouwe er niet bij? Voeg hem eerst toe en kies hem later onder **Configureren**:\n- **iCloud**: de CalDAV-integratie, URL `{icloud_url}`, met een app-specifiek wachtwoord\n- **Google**: de Google Calendar-integratie\n- **Outlook**: de Remote Calendar-integratie met de gepubliceerde ICS-link van de agenda, of MS365 Calendar uit HACS\n\nTitels: \"Niet beschikbaar\" of \"Unavailable\" maakt je niet beschikbaar, \"Beschikbaar\" of \"Available\" beschikbaar; de naam van een beschikbaarheidscode, zoals \"Vakantie\", zet die code. Laat de agenda leeg om niets te synchroniseren.",
+        "data": {
+          "source_calendar": "Agenda om vanuit te synchroniseren",
+          "membership": "Post",
+          "lookahead_days": "Dagen vooruit",
+          "default_availability": "Afspraken zonder een van die woorden in de titel maken je",
+          "ignore_schedule_warnings": "Ook wijzigingen opslaan waardoor de post onderbezet raakt"
+        },
+        "data_description": {
+          "source_calendar": "Een eigen agenda, zoals iCloud (CalDAV), Google Agenda of Outlook (Remote Calendar of MS365). Geen FireServiceRota-agenda.",
+          "membership": "De post waarvan de afspraken je beschikbaarheid wijzigen.",
+          "lookahead_days": "Afspraken verder vooruit worden gesynchroniseerd zodra ze binnen dit aantal dagen vallen.",
+          "ignore_schedule_warnings": "Uit: BrandweerRooster weigert zo'n wijziging en je krijgt een melding."
+        }
+      },
       "reauth_confirm": {
         "title": "Opnieuw inloggen",
         "description": "De aanmelding van {username} werkt niet meer. Vul het wachtwoord opnieuw in.",
@@ -34,8 +51,8 @@
   "options": {
     "step": {
       "init": {
-        "title": "Synchroniseren vanuit een agenda",
-        "description": "Afspraken in de gekozen agenda wijzigen je beschikbaarheid. Laat de agenda leeg om niets te synchroniseren. Titels: \"Niet beschikbaar\" of \"Unavailable\" maakt je niet beschikbaar, \"Beschikbaar\" of \"Available\" beschikbaar; de naam van een beschikbaarheidscode, zoals \"Vakantie\", zet die code.",
+        "title": "Synchroniseren vanuit je eigen agenda",
+        "description": "Kies een eigen agenda: de afspraken daarin wijzigen je beschikbaarheid op de post. Gebruik hiervoor een aparte agenda, niet je hoofdagenda.\n\nAgenda's die Home Assistant nu heeft: {calendars}\n\nStaat de jouwe er niet bij? Voeg hem eerst toe en kies hem later onder **Configureren**:\n- **iCloud**: de CalDAV-integratie, URL `{icloud_url}`, met een app-specifiek wachtwoord\n- **Google**: de Google Calendar-integratie\n- **Outlook**: de Remote Calendar-integratie met de gepubliceerde ICS-link van de agenda, of MS365 Calendar uit HACS\n\nTitels: \"Niet beschikbaar\" of \"Unavailable\" maakt je niet beschikbaar, \"Beschikbaar\" of \"Available\" beschikbaar; de naam van een beschikbaarheidscode, zoals \"Vakantie\", zet die code. Laat de agenda leeg om niets te synchroniseren.",
         "data": {
           "source_calendar": "Agenda om vanuit te synchroniseren",
           "membership": "Post",
@@ -50,9 +67,6 @@
           "ignore_schedule_warnings": "Uit: BrandweerRooster weigert zo'n wijziging en je krijgt een melding."
         }
       }
-    },
-    "error": {
-      "own_calendar": "Kies een eigen agenda, geen FireServiceRota-agenda."
     },
     "abort": {
       "not_loaded": "De integratie draait niet. Los eerst het probleem daarmee op."
