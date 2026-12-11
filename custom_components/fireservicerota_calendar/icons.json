@@ -1,0 +1,9 @@
+{
+  "entity": {
+    "calendar": {
+      "availability": {
+        "default": "mdi:calendar-account"
+      }
+    }
+  }
+}

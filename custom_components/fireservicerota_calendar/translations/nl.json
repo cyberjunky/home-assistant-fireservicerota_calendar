@@ -1,0 +1,102 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Inloggen",
+        "description": "Log in met het account dat je voor de app gebruikt.",
+        "data": {
+          "url": "Dienst",
+          "username": "E-mailadres",
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "url": "BrandweerRooster in Nederland, FireServiceRota elders.",
+          "password": "Wordt één keer gebruikt om in te loggen en niet bewaard."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw inloggen",
+        "description": "De aanmelding van {username} werkt niet meer. Vul het wachtwoord opnieuw in.",
+        "data": {
+          "password": "Wachtwoord"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Het e-mailadres of wachtwoord klopt niet.",
+      "cannot_connect": "Kan geen verbinding maken. Probeer het later opnieuw."
+    },
+    "abort": {
+      "already_configured": "Dit account is al ingesteld.",
+      "reauth_successful": "Opnieuw ingelogd."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Synchroniseren vanuit een agenda",
+        "description": "Afspraken in de gekozen agenda wijzigen je beschikbaarheid. Laat de agenda leeg om niets te synchroniseren. Titels: \"Niet beschikbaar\" of \"Unavailable\" maakt je niet beschikbaar, \"Beschikbaar\" of \"Available\" beschikbaar; de naam van een beschikbaarheidscode, zoals \"Vakantie\", zet die code.",
+        "data": {
+          "source_calendar": "Agenda om vanuit te synchroniseren",
+          "membership": "Post",
+          "lookahead_days": "Dagen vooruit",
+          "default_availability": "Afspraken zonder een van die woorden in de titel maken je",
+          "ignore_schedule_warnings": "Ook wijzigingen opslaan waardoor de post onderbezet raakt"
+        },
+        "data_description": {
+          "source_calendar": "Een eigen agenda, zoals iCloud (CalDAV), Google Agenda of Outlook (Remote Calendar of MS365). Geen FireServiceRota-agenda.",
+          "membership": "De post waarvan de afspraken je beschikbaarheid wijzigen.",
+          "lookahead_days": "Afspraken verder vooruit worden gesynchroniseerd zodra ze binnen dit aantal dagen vallen.",
+          "ignore_schedule_warnings": "Uit: BrandweerRooster weigert zo'n wijziging en je krijgt een melding."
+        }
+      }
+    },
+    "error": {
+      "own_calendar": "Kies een eigen agenda, geen FireServiceRota-agenda."
+    },
+    "abort": {
+      "not_loaded": "De integratie draait niet. Los eerst het probleem daarmee op."
+    }
+  },
+  "selector": {
+    "default_availability": {
+      "options": {
+        "unavailable": "Niet beschikbaar",
+        "available": "Beschikbaar"
+      }
+    }
+  },
+  "entity": {
+    "calendar": {
+      "availability": {
+        "name": "Beschikbaarheid"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "De aanmelding werkt niet meer; log opnieuw in."
+    },
+    "setup_failed": {
+      "message": "Kan je posten niet lezen: {error}"
+    },
+    "update_failed": {
+      "message": "Kan het rooster niet lezen: {error}"
+    },
+    "read_failed": {
+      "message": "Kan het rooster niet lezen: {error}"
+    },
+    "write_failed": {
+      "message": "Kan je beschikbaarheid niet wijzigen: {error}"
+    },
+    "schedule_warning": {
+      "message": "BrandweerRooster weigert de wijziging omdat de post onderbezet zou raken: {error}"
+    },
+    "recurring_not_supported": {
+      "message": "Terugkerende afspraken worden niet ondersteund: voeg elke periode apart toe."
+    },
+    "not_an_exception": {
+      "message": "Alleen periodes die je zelf hebt ingesteld kun je wijzigen of verwijderen, niet het vaste rooster of een kazernedienst."
+    }
+  }
+}

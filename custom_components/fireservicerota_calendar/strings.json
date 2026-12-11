@@ -1,0 +1,102 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sign in",
+        "description": "Sign in with the account you use for the app.",
+        "data": {
+          "url": "Service",
+          "username": "Email address",
+          "password": "Password"
+        },
+        "data_description": {
+          "url": "BrandweerRooster in the Netherlands, FireServiceRota elsewhere.",
+          "password": "Used once to sign in; it is not stored."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "The sign-in of {username} stopped working. Enter the password again.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The email address or password is not correct.",
+      "cannot_connect": "Could not connect. Try again later."
+    },
+    "abort": {
+      "already_configured": "This account is already set up.",
+      "reauth_successful": "Signed in again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sync from a calendar",
+        "description": "Events in the calendar you pick change your availability. Leave the calendar empty to sync nothing. Titles: \"Niet beschikbaar\" or \"Unavailable\" make you unavailable, \"Beschikbaar\" or \"Available\" available; the name of an availability code, such as \"Vakantie\", sets that code.",
+        "data": {
+          "source_calendar": "Calendar to sync from",
+          "membership": "Station",
+          "lookahead_days": "Days ahead",
+          "default_availability": "Events with neither word in the title make you",
+          "ignore_schedule_warnings": "Save changes that leave the station short"
+        },
+        "data_description": {
+          "source_calendar": "A calendar of your own, such as iCloud (CalDAV), Google Calendar or Outlook (Remote Calendar or MS365). Not a FireServiceRota calendar.",
+          "membership": "The station whose availability the events change.",
+          "lookahead_days": "Events further ahead are synced when they come within this many days.",
+          "ignore_schedule_warnings": "When off, FireServiceRota refuses such a change and you get a notification."
+        }
+      }
+    },
+    "error": {
+      "own_calendar": "Pick one of your own calendars, not a FireServiceRota calendar."
+    },
+    "abort": {
+      "not_loaded": "The integration is not running. Fix the problem with it first."
+    }
+  },
+  "selector": {
+    "default_availability": {
+      "options": {
+        "unavailable": "Unavailable",
+        "available": "Available"
+      }
+    }
+  },
+  "entity": {
+    "calendar": {
+      "availability": {
+        "name": "Availability"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "The sign-in stopped working; sign in again."
+    },
+    "setup_failed": {
+      "message": "Could not read your stations: {error}"
+    },
+    "update_failed": {
+      "message": "Could not read the schedule: {error}"
+    },
+    "read_failed": {
+      "message": "Could not read the schedule: {error}"
+    },
+    "write_failed": {
+      "message": "Could not change your availability: {error}"
+    },
+    "schedule_warning": {
+      "message": "FireServiceRota refused the change because the station would be short of people: {error}"
+    },
+    "recurring_not_supported": {
+      "message": "Repeating events are not supported: add each period on its own."
+    },
+    "not_an_exception": {
+      "message": "Only periods you set yourself can be changed or deleted, not the recurring schedule or standby duty."
+    }
+  }
+}

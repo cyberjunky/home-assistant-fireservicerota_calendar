@@ -1,0 +1,4 @@
+colorlog==6.12.0
+homeassistant>=2026.9.0
+aiofireservicerota==0.1.0
+setuptools==84.2.1

@@ -1,0 +1,47 @@
+"""Diagnostics for FireServiceRota Calendar."""
+
+from __future__ import annotations
+
+from dataclasses import asdict
+from typing import Any
+
+from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.const import CONF_TOKEN, CONF_USERNAME
+from homeassistant.core import HomeAssistant
+
+from . import FireServiceRotaCalendarConfigEntry
+
+TO_REDACT = {CONF_TOKEN, CONF_USERNAME, "comments"}
+
+
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant, entry: FireServiceRotaCalendarConfigEntry
+) -> dict[str, Any]:
+    """The settings, stations, coming schedule and sync state; no tokens or comments."""
+    data = entry.runtime_data
+    sync = data.sync
+    return {
+        "entry": async_redact_data(entry.as_dict(), TO_REDACT),
+        "stations": [asdict(station) for station in data.stations],
+        "availability_codes": [asdict(code) for code in data.codes],
+        "schedules": {
+            str(membership_id): {
+                "last_update_success": coordinator.last_update_success,
+                "intervals": [
+                    async_redact_data(asdict(interval), TO_REDACT)
+                    for interval in coordinator.data or []
+                ],
+            }
+            for membership_id, coordinator in data.coordinators.items()
+        },
+        "sync": None
+        if sync is None
+        else {
+            "source": sync.source_entity_id,
+            "membership_id": sync.membership_id,
+            "last_sync": sync.last_sync,
+            "last_error": sync.last_error,
+            "sent": list(sync.data["sent"].values()),
+            "failed": len(sync.data["failed"]),
+        },
+    }
