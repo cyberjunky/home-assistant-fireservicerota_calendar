@@ -14,18 +14,73 @@
           "password": "Used once to sign in; it is not stored."
         }
       },
-      "sync": {
+      "source": {
         "title": "Sync from your own calendar",
-        "description": "Pick a calendar of your own: its events change your availability at the station. Use a separate calendar for this, not your main one.\n\nCalendars in Home Assistant now: {calendars}\n\nYours isn't there? Add it first, then choose it later under **Configure**:\n- **iCloud**: the CalDAV integration, URL `{icloud_url}`, with an app-specific password\n- **Google**: the Google Calendar integration\n- **Outlook**: the Remote Calendar integration with the calendar's published ICS link, or MS365 Calendar from HACS\n\nTitles: \"Niet beschikbaar\" or \"Unavailable\" make you unavailable, \"Beschikbaar\" or \"Available\" available; the name of an availability code, such as \"Vakantie\", sets that code. Leave the calendar empty to sync nothing.",
+        "description": "Where is the calendar whose events change your availability? Use a separate calendar for this, for example \"BWR changes\", not your main one: every event in it changes your availability. You can change this later under **Configure**.",
+        "menu_options": {
+          "google": "Google Calendar",
+          "outlook": "Outlook (Outlook.com, Microsoft 365)",
+          "icloud": "iCloud (iPhone, iPad, Mac)",
+          "caldav": "Other CalDAV service (Nextcloud, Fastmail and others)",
+          "entity": "A calendar already in Home Assistant",
+          "none": "Don't sync, only show my availability"
+        }
+      },
+      "google": {
+        "title": "Google Calendar",
+        "description": "1. Open the Google Calendar settings: {google_settings_url}\n2. Under **Settings for my calendars**, click the calendar to sync from.\n3. Under **Integrate calendar**, copy the **Secret address in iCal format**.\n4. Paste it below.\n\nKeep this link secret: anyone who has it can read the calendar.",
         "data": {
-          "source_calendar": "Calendar to sync from",
+          "ics_url": "Secret address in iCal format"
+        }
+      },
+      "outlook": {
+        "title": "Outlook",
+        "description": "1. Open Outlook on the web (Outlook.com or Microsoft 365), then **Settings → Calendar → Shared calendars**.\n2. Under **Publish a calendar**, choose the calendar and **Can view all details**, then **Publish**.\n3. Copy the **ICS** link and paste it below.\n\nOutlook updates a published calendar with a delay, sometimes of hours. Keep the link secret: anyone who has it can read the calendar.",
+        "data": {
+          "ics_url": "ICS link"
+        }
+      },
+      "icloud": {
+        "title": "iCloud",
+        "description": "Home Assistant reads your iCloud calendars with an app-specific password, never your own password.\n\n1. Go to {apple_account_url}, then **Sign-In and Security → App-Specific Passwords**, and create one, for example \"Home Assistant\".\n2. Enter your Apple Account and that password below.\n\nNext you choose the calendar.",
+        "data": {
+          "caldav_username": "Apple Account (email address)",
+          "caldav_password": "App-specific password"
+        }
+      },
+      "caldav": {
+        "title": "Other CalDAV service",
+        "description": "For Nextcloud, Fastmail and other services that offer CalDAV. Enter the CalDAV address your service gives for your account, and your user name and password. Some services want an app password here.",
+        "data": {
+          "caldav_url": "CalDAV address",
+          "caldav_username": "User name",
+          "caldav_password": "Password"
+        }
+      },
+      "caldav_calendar": {
+        "title": "Choose the calendar",
+        "description": "Choose the calendar to sync from. Every event in it changes your availability.",
+        "data": {
+          "caldav_calendar": "Calendar"
+        }
+      },
+      "entity": {
+        "title": "A calendar in Home Assistant",
+        "description": "Calendars in Home Assistant now: {calendars}",
+        "data": {
+          "source_calendar": "Calendar"
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "description": "Event titles: \"Niet beschikbaar\" or \"Unavailable\" make you unavailable, \"Beschikbaar\" or \"Available\" available. The name of an availability code, such as \"Vakantie\", sets that code. The description of an event becomes the comment.",
+        "data": {
           "membership": "Station",
           "lookahead_days": "Days ahead",
           "default_availability": "Events with neither word in the title make you",
           "ignore_schedule_warnings": "Save changes that leave the station short"
         },
         "data_description": {
-          "source_calendar": "A calendar of your own, such as iCloud (CalDAV), Google Calendar or Outlook (Remote Calendar or MS365). Not a FireServiceRota calendar.",
           "membership": "The station whose availability the events change.",
           "lookahead_days": "Events further ahead are synced when they come within this many days.",
           "ignore_schedule_warnings": "When off, FireServiceRota refuses such a change and you get a notification."
@@ -41,7 +96,11 @@
     },
     "error": {
       "invalid_auth": "The email address or password is not correct.",
-      "cannot_connect": "Could not connect. Try again later."
+      "cannot_connect": "Could not connect. Try again later.",
+      "link_refused": "The link was refused. Copy it again: it may have been reset.",
+      "cannot_read": "Could not read the calendar. Check the link or address and try again.",
+      "caldav_auth": "The user name or password was refused. For iCloud, use an app-specific password.",
+      "no_calendars": "This account has no calendars."
     },
     "abort": {
       "already_configured": "This account is already set up.",
@@ -50,23 +109,85 @@
   },
   "options": {
     "step": {
-      "init": {
+      "source": {
         "title": "Sync from your own calendar",
-        "description": "Pick a calendar of your own: its events change your availability at the station. Use a separate calendar for this, not your main one.\n\nCalendars in Home Assistant now: {calendars}\n\nYours isn't there? Add it first, then choose it later under **Configure**:\n- **iCloud**: the CalDAV integration, URL `{icloud_url}`, with an app-specific password\n- **Google**: the Google Calendar integration\n- **Outlook**: the Remote Calendar integration with the calendar's published ICS link, or MS365 Calendar from HACS\n\nTitles: \"Niet beschikbaar\" or \"Unavailable\" make you unavailable, \"Beschikbaar\" or \"Available\" available; the name of an availability code, such as \"Vakantie\", sets that code. Leave the calendar empty to sync nothing.",
+        "description": "Where is the calendar whose events change your availability? Use a separate calendar for this, for example \"BWR changes\", not your main one: every event in it changes your availability. You can change this later under **Configure**.",
+        "menu_options": {
+          "keep": "Keep the current calendar, change the settings",
+          "google": "Google Calendar",
+          "outlook": "Outlook (Outlook.com, Microsoft 365)",
+          "icloud": "iCloud (iPhone, iPad, Mac)",
+          "caldav": "Other CalDAV service (Nextcloud, Fastmail and others)",
+          "entity": "A calendar already in Home Assistant",
+          "none": "Don't sync, only show my availability"
+        }
+      },
+      "google": {
+        "title": "Google Calendar",
+        "description": "1. Open the Google Calendar settings: {google_settings_url}\n2. Under **Settings for my calendars**, click the calendar to sync from.\n3. Under **Integrate calendar**, copy the **Secret address in iCal format**.\n4. Paste it below.\n\nKeep this link secret: anyone who has it can read the calendar.",
         "data": {
-          "source_calendar": "Calendar to sync from",
+          "ics_url": "Secret address in iCal format"
+        }
+      },
+      "outlook": {
+        "title": "Outlook",
+        "description": "1. Open Outlook on the web (Outlook.com or Microsoft 365), then **Settings → Calendar → Shared calendars**.\n2. Under **Publish a calendar**, choose the calendar and **Can view all details**, then **Publish**.\n3. Copy the **ICS** link and paste it below.\n\nOutlook updates a published calendar with a delay, sometimes of hours. Keep the link secret: anyone who has it can read the calendar.",
+        "data": {
+          "ics_url": "ICS link"
+        }
+      },
+      "icloud": {
+        "title": "iCloud",
+        "description": "Home Assistant reads your iCloud calendars with an app-specific password, never your own password.\n\n1. Go to {apple_account_url}, then **Sign-In and Security → App-Specific Passwords**, and create one, for example \"Home Assistant\".\n2. Enter your Apple Account and that password below.\n\nNext you choose the calendar.",
+        "data": {
+          "caldav_username": "Apple Account (email address)",
+          "caldav_password": "App-specific password"
+        }
+      },
+      "caldav": {
+        "title": "Other CalDAV service",
+        "description": "For Nextcloud, Fastmail and other services that offer CalDAV. Enter the CalDAV address your service gives for your account, and your user name and password. Some services want an app password here.",
+        "data": {
+          "caldav_url": "CalDAV address",
+          "caldav_username": "User name",
+          "caldav_password": "Password"
+        }
+      },
+      "caldav_calendar": {
+        "title": "Choose the calendar",
+        "description": "Choose the calendar to sync from. Every event in it changes your availability.",
+        "data": {
+          "caldav_calendar": "Calendar"
+        }
+      },
+      "entity": {
+        "title": "A calendar in Home Assistant",
+        "description": "Calendars in Home Assistant now: {calendars}",
+        "data": {
+          "source_calendar": "Calendar"
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "description": "Event titles: \"Niet beschikbaar\" or \"Unavailable\" make you unavailable, \"Beschikbaar\" or \"Available\" available. The name of an availability code, such as \"Vakantie\", sets that code. The description of an event becomes the comment.",
+        "data": {
           "membership": "Station",
           "lookahead_days": "Days ahead",
           "default_availability": "Events with neither word in the title make you",
           "ignore_schedule_warnings": "Save changes that leave the station short"
         },
         "data_description": {
-          "source_calendar": "A calendar of your own, such as iCloud (CalDAV), Google Calendar or Outlook (Remote Calendar or MS365). Not a FireServiceRota calendar.",
           "membership": "The station whose availability the events change.",
           "lookahead_days": "Events further ahead are synced when they come within this many days.",
           "ignore_schedule_warnings": "When off, FireServiceRota refuses such a change and you get a notification."
         }
       }
+    },
+    "error": {
+      "link_refused": "The link was refused. Copy it again: it may have been reset.",
+      "cannot_read": "Could not read the calendar. Check the link or address and try again.",
+      "caldav_auth": "The user name or password was refused. For iCloud, use an app-specific password.",
+      "no_calendars": "This account has no calendars."
     },
     "abort": {
       "not_loaded": "The integration is not running. Fix the problem with it first."

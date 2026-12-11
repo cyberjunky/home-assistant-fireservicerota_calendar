@@ -1,8 +1,8 @@
 """Sync: events in one of your own calendars change your availability.
 
-Every few minutes the events of the source calendar (iCloud through CalDAV, Google
-Calendar, Outlook through Remote Calendar or MS365, or any other calendar entity) are
-read through Home Assistant. Each event is an availability change. The sync remembers
+Every few minutes the events of the source calendar (Google or Outlook through a
+calendar link, iCloud through CalDAV, or a calendar entity) are read. Each event is an
+availability change. The sync remembers
 which changes it made, so it can tell new events from ones it already sent, and undo the
 change of an event that was moved or deleted.
 """
@@ -23,16 +23,15 @@ from aiofireservicerota import (
     FireServiceRotaError,
 )
 from homeassistant.components import persistent_notification
-from homeassistant.components.calendar import DOMAIN as CALENDAR_DOMAIN
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SYNC_INTERVAL
-from .mapping import AvailabilityChange, event_to_change, parse_event_time
+from .mapping import AvailabilityChange, event_to_change, to_datetime
+from .sources import EntitySource, EventSource, SourceError
 
 if TYPE_CHECKING:
     from . import FireServiceRotaCalendarConfigEntry, Settings
@@ -90,7 +89,7 @@ class CalendarSync:
         api: FireServiceRota,
         codes: list[AvailabilityCode],
         *,
-        source_entity_id: str,
+        source: EventSource,
         membership_id: int,
         lookahead_days: int,
         settings: Settings,
@@ -98,7 +97,8 @@ class CalendarSync:
     ) -> None:
         """Set up the sync; async_start starts it."""
         self.hass = hass
-        self.source_entity_id = source_entity_id
+        self.source = source
+        self._source = source
         self.membership_id = membership_id
         self.last_sync: datetime | None = None
         self.last_error: str | None = None
@@ -138,10 +138,13 @@ class CalendarSync:
 
         self._unsubscribe = [
             async_track_time_interval(self.hass, _sync_soon, SYNC_INTERVAL),
-            async_track_state_change_event(self.hass, self.source_entity_id, _source_changed),
-            # The source calendar may belong to an integration that is still starting
+            # A calendar entity may belong to an integration that is still starting
             async_at_started(self.hass, _sync_soon),
         ]
+        if isinstance(self._source, EntitySource):
+            self._unsubscribe.append(
+                async_track_state_change_event(self.hass, self._source.entity_id, _source_changed)
+            )
 
     async def async_stop(self) -> None:
         """Stop syncing."""
@@ -163,9 +166,11 @@ class CalendarSync:
                 self.last_error = str(err)
                 _LOGGER.warning("Sync to FireServiceRota stopped: %s", err)
                 return
-            except HomeAssistantError as err:
+            except SourceError as err:
+                # Log a problem with the calendar once, not on every sync
+                if str(err) != self.last_error:
+                    _LOGGER.warning("Could not read %s: %s", self._source.name, err)
                 self.last_error = str(err)
-                _LOGGER.warning("Sync from %s failed: %s", self.source_entity_id, err)
                 return
             finally:
                 await self._store.async_save(self._data)
@@ -246,31 +251,17 @@ class CalendarSync:
 
     async def _async_wanted_changes(self, now: datetime) -> dict[str, AvailabilityChange]:
         """The changes the events of the source calendar ask for, by key."""
-        response = await self.hass.services.async_call(
-            CALENDAR_DOMAIN,
-            "get_events",
-            {
-                "entity_id": self.source_entity_id,
-                "start_date_time": now,
-                "end_date_time": now + self._lookahead,
-            },
-            blocking=True,
-            return_response=True,
-        )
-        assert response is not None
-        result: Any = response[self.source_entity_id]
-        events: list[dict[str, Any]] = result["events"]
         wanted: dict[str, AvailabilityChange] = {}
-        for event in events:
-            start = parse_event_time(event["start"])
-            end = parse_event_time(event["end"])
+        for event in await self._source.async_get_events(now, now + self._lookahead):
+            start = to_datetime(event.start)
+            end = to_datetime(event.end)
             if end <= now or end <= start:
                 continue
             change = event_to_change(
                 start,
                 end,
-                event.get("summary") or "",
-                event.get("description"),
+                event.summary,
+                event.description,
                 self._codes,
                 self._settings.default_available,
             )
@@ -286,7 +277,7 @@ class CalendarSync:
         lines = "\n".join(f"- {f['summary']}: {f['error']}" for f in failed.values())
         persistent_notification.async_create(
             self.hass,
-            f"FireServiceRota refused these events from {self.source_entity_id}. "
+            f"FireServiceRota refused these events from {self._source.name}. "
             f"Change or delete the event to try again.\n\n{lines}",
             title="FireServiceRota Calendar",
             notification_id=self._notification_id,

@@ -25,13 +25,13 @@ from .const import (
     CONF_IGNORE_WARNINGS,
     CONF_LOOKAHEAD_DAYS,
     CONF_MEMBERSHIP,
-    CONF_SOURCE_CALENDAR,
     DEFAULT_DEFAULT_AVAILABILITY,
     DEFAULT_IGNORE_WARNINGS,
     DEFAULT_LOOKAHEAD_DAYS,
     DOMAIN,
 )
 from .coordinator import ScheduleCoordinator
+from .sources import source_from_options
 from .sync import CalendarSync, async_remove_store
 
 _LOGGER = logging.getLogger(__name__)
@@ -112,8 +112,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: FireServiceRotaCalendarC
     )
 
     sync = None
-    source = options.get(CONF_SOURCE_CALENDAR)
-    if source and stations:
+    source = source_from_options(hass, dict(options))
+    if source is not None and stations:
         membership_id = int(options.get(CONF_MEMBERSHIP, stations[0].membership_id))
         if membership_id not in coordinators:
             _LOGGER.warning(
@@ -125,7 +125,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FireServiceRotaCalendarC
             entry,
             api,
             codes,
-            source_entity_id=source,
+            source=source,
             membership_id=membership_id,
             lookahead_days=int(options.get(CONF_LOOKAHEAD_DAYS, DEFAULT_LOOKAHEAD_DAYS)),
             settings=settings,

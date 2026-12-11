@@ -10,8 +10,17 @@ from homeassistant.const import CONF_TOKEN, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
 from . import FireServiceRotaCalendarConfigEntry
+from .const import CONF_CALDAV_CALENDAR, CONF_CALDAV_PASSWORD, CONF_CALDAV_USERNAME, CONF_ICS_URL
 
-TO_REDACT = {CONF_TOKEN, CONF_USERNAME, "comments"}
+TO_REDACT = {
+    CONF_TOKEN,
+    CONF_USERNAME,
+    "comments",
+    CONF_ICS_URL,
+    CONF_CALDAV_USERNAME,
+    CONF_CALDAV_PASSWORD,
+    CONF_CALDAV_CALENDAR,
+}
 
 
 async def async_get_config_entry_diagnostics(
@@ -37,7 +46,7 @@ async def async_get_config_entry_diagnostics(
         "sync": None
         if sync is None
         else {
-            "source": sync.source_entity_id,
+            "source": sync.source.name,
             "membership_id": sync.membership_id,
             "last_sync": sync.last_sync,
             "last_error": sync.last_error,

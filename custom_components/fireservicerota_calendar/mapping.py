@@ -68,13 +68,6 @@ def to_datetime(value: dt.date | dt.datetime) -> dt.datetime:
     return dt_util.start_of_local_day(value)
 
 
-def parse_event_time(value: str) -> dt.datetime:
-    """A start or end from the calendar.get_events response."""
-    if len(value) == 10:
-        return dt_util.start_of_local_day(dt.date.fromisoformat(value))
-    return to_datetime(dt.datetime.fromisoformat(value))
-
-
 def _contains_word(text: str, word: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text) is not None
 

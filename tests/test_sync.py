@@ -22,13 +22,20 @@ from pytest_homeassistant_custom_component.common import (
     mock_integration,
     mock_platform,
 )
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.fireservicerota_calendar.const import (
+    CONF_CALDAV_CALENDAR,
+    CONF_CALDAV_PASSWORD,
+    CONF_CALDAV_URL,
+    CONF_CALDAV_USERNAME,
+    CONF_ICS_URL,
     CONF_MEMBERSHIP,
     CONF_SOURCE_CALENDAR,
+    CONF_SOURCE_TYPE,
 )
 
-from .conftest import at
+from .conftest import ICS, ICS_URL, at
 
 SOURCE = "calendar.personal"
 
@@ -264,3 +271,84 @@ async def test_sign_in_refused_starts_reauth(
     flows = hass.config_entries.flow.async_progress_by_handler("fireservicerota_calendar")
     assert [flow["context"]["source"] for flow in flows] == ["reauth"]
     assert not hass.data["persistent_notification"]
+
+
+async def _setup_with(hass: HomeAssistant, config_entry: MockConfigEntry, options: dict) -> None:
+    hass.config_entries.async_update_entry(config_entry, options=options)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+
+# The repeating evening twice, and the holiday as whole days, from the sample calendar
+EXPECTED_FROM_ICS = [
+    _set_call(at(14, 18), at(14, 23), False, "Training voetbal"),
+    _set_call(at(21, 18), at(21, 23), False, "Training voetbal"),
+    _set_call(at(24), at(27), False, None, 5),
+]
+
+
+async def test_sync_from_google_link(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_api: MagicMock,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """Events from a Google or Outlook calendar link change the availability."""
+    aioclient_mock.get(ICS_URL, text=ICS)
+    await _setup_with(
+        hass,
+        config_entry,
+        {CONF_SOURCE_TYPE: "google", CONF_ICS_URL: ICS_URL, CONF_MEMBERSHIP: "7"},
+    )
+
+    assert sorted(mock_api.set_availability.call_args_list, key=str) == sorted(
+        EXPECTED_FROM_ICS, key=str
+    )
+
+
+async def test_sync_from_icloud(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_api: MagicMock,
+    mock_caldav: MagicMock,
+) -> None:
+    """Events from an iCloud calendar change the availability."""
+    await _setup_with(
+        hass,
+        config_entry,
+        {
+            CONF_SOURCE_TYPE: "icloud",
+            CONF_CALDAV_URL: "https://caldav.icloud.com",
+            CONF_CALDAV_USERNAME: "me@icloud.com",
+            CONF_CALDAV_PASSWORD: "abcd-efgh-ijkl-mnop",
+            CONF_CALDAV_CALENDAR: "https://caldav.icloud.com/1/calendars/bwr/",
+            CONF_MEMBERSHIP: "7",
+        },
+    )
+
+    mock_caldav.calendar.assert_called_with(url="https://caldav.icloud.com/1/calendars/bwr/")
+    assert sorted(mock_api.set_availability.call_args_list, key=str) == sorted(
+        EXPECTED_FROM_ICS, key=str
+    )
+
+
+async def test_unreadable_calendar_is_logged_once(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_api: MagicMock,
+    aioclient_mock: AiohttpClientMocker,
+    freezer,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A calendar that can't be read changes nothing, and is logged once."""
+    aioclient_mock.get(ICS_URL, status=500)
+    await _setup_with(
+        hass,
+        config_entry,
+        {CONF_SOURCE_TYPE: "outlook", CONF_ICS_URL: ICS_URL, CONF_MEMBERSHIP: "7"},
+    )
+    await _next_sync(hass, freezer)
+
+    mock_api.set_availability.assert_not_called()
+    mock_api.clear_availability.assert_not_called()
+    assert caplog.text.count("Could not read Outlook") == 1

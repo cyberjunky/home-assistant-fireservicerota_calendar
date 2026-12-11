@@ -14,18 +14,73 @@
           "password": "Wordt één keer gebruikt om in te loggen en niet bewaard."
         }
       },
-      "sync": {
+      "source": {
         "title": "Synchroniseren vanuit je eigen agenda",
-        "description": "Kies een eigen agenda: de afspraken daarin wijzigen je beschikbaarheid op de post. Gebruik hiervoor een aparte agenda, niet je hoofdagenda.\n\nAgenda's die Home Assistant nu heeft: {calendars}\n\nStaat de jouwe er niet bij? Voeg hem eerst toe en kies hem later onder **Configureren**:\n- **iCloud**: de CalDAV-integratie, URL `{icloud_url}`, met een app-specifiek wachtwoord\n- **Google**: de Google Calendar-integratie\n- **Outlook**: de Remote Calendar-integratie met de gepubliceerde ICS-link van de agenda, of MS365 Calendar uit HACS\n\nTitels: \"Niet beschikbaar\" of \"Unavailable\" maakt je niet beschikbaar, \"Beschikbaar\" of \"Available\" beschikbaar; de naam van een beschikbaarheidscode, zoals \"Vakantie\", zet die code. Laat de agenda leeg om niets te synchroniseren.",
+        "description": "Waar staat de agenda waarvan de afspraken je beschikbaarheid wijzigen? Gebruik hiervoor een aparte agenda, bijvoorbeeld \"BWR wijzigingen\", niet je hoofdagenda: elke afspraak erin wijzigt je beschikbaarheid. Je kunt dit later wijzigen onder **Configureren**.",
+        "menu_options": {
+          "google": "Google Agenda",
+          "outlook": "Outlook (Outlook.com, Microsoft 365)",
+          "icloud": "iCloud (iPhone, iPad, Mac)",
+          "caldav": "Andere CalDAV-dienst (Nextcloud, Fastmail en andere)",
+          "entity": "Een agenda die al in Home Assistant staat",
+          "none": "Niet synchroniseren, alleen mijn beschikbaarheid tonen"
+        }
+      },
+      "google": {
+        "title": "Google Agenda",
+        "description": "1. Open de instellingen van Google Agenda: {google_settings_url}\n2. Klik onder **Instellingen voor mijn agenda's** op de agenda om vanuit te synchroniseren.\n3. Kopieer onder **Agenda integreren** het **Geheim adres in iCal-indeling**.\n4. Plak het hieronder.\n\nHoud deze link geheim: iedereen die hem heeft, kan de agenda lezen.",
         "data": {
-          "source_calendar": "Agenda om vanuit te synchroniseren",
+          "ics_url": "Geheim adres in iCal-indeling"
+        }
+      },
+      "outlook": {
+        "title": "Outlook",
+        "description": "1. Open Outlook op het web (Outlook.com of Microsoft 365), dan **Instellingen → Agenda → Gedeelde agenda's**.\n2. Kies onder **Een agenda publiceren** de agenda en **Kan alle details weergeven**, en dan **Publiceren**.\n3. Kopieer de **ICS**-link en plak hem hieronder.\n\nOutlook werkt een gepubliceerde agenda met vertraging bij, soms van uren. Houd de link geheim: iedereen die hem heeft, kan de agenda lezen.",
+        "data": {
+          "ics_url": "ICS-link"
+        }
+      },
+      "icloud": {
+        "title": "iCloud",
+        "description": "Home Assistant leest je iCloud-agenda's met een app-specifiek wachtwoord, nooit met je eigen wachtwoord.\n\n1. Ga naar {apple_account_url}, dan **Inloggen en beveiliging → App-specifieke wachtwoorden**, en maak er een aan, bijvoorbeeld \"Home Assistant\".\n2. Vul hieronder je Apple Account en dat wachtwoord in.\n\nDaarna kies je de agenda.",
+        "data": {
+          "caldav_username": "Apple Account (e-mailadres)",
+          "caldav_password": "App-specifiek wachtwoord"
+        }
+      },
+      "caldav": {
+        "title": "Andere CalDAV-dienst",
+        "description": "Voor Nextcloud, Fastmail en andere diensten met CalDAV. Vul het CalDAV-adres in dat je dienst voor je account geeft, en je gebruikersnaam en wachtwoord. Sommige diensten willen hier een app-wachtwoord.",
+        "data": {
+          "caldav_url": "CalDAV-adres",
+          "caldav_username": "Gebruikersnaam",
+          "caldav_password": "Wachtwoord"
+        }
+      },
+      "caldav_calendar": {
+        "title": "Kies de agenda",
+        "description": "Kies de agenda om vanuit te synchroniseren. Elke afspraak erin wijzigt je beschikbaarheid.",
+        "data": {
+          "caldav_calendar": "Agenda"
+        }
+      },
+      "entity": {
+        "title": "Een agenda in Home Assistant",
+        "description": "Agenda's die Home Assistant nu heeft: {calendars}",
+        "data": {
+          "source_calendar": "Agenda"
+        }
+      },
+      "settings": {
+        "title": "Instellingen",
+        "description": "Titels van afspraken: \"Niet beschikbaar\" of \"Unavailable\" maakt je niet beschikbaar, \"Beschikbaar\" of \"Available\" beschikbaar. De naam van een beschikbaarheidscode, zoals \"Vakantie\", zet die code. De beschrijving van een afspraak wordt het commentaar.",
+        "data": {
           "membership": "Post",
           "lookahead_days": "Dagen vooruit",
           "default_availability": "Afspraken zonder een van die woorden in de titel maken je",
           "ignore_schedule_warnings": "Ook wijzigingen opslaan waardoor de post onderbezet raakt"
         },
         "data_description": {
-          "source_calendar": "Een eigen agenda, zoals iCloud (CalDAV), Google Agenda of Outlook (Remote Calendar of MS365). Geen FireServiceRota-agenda.",
           "membership": "De post waarvan de afspraken je beschikbaarheid wijzigen.",
           "lookahead_days": "Afspraken verder vooruit worden gesynchroniseerd zodra ze binnen dit aantal dagen vallen.",
           "ignore_schedule_warnings": "Uit: BrandweerRooster weigert zo'n wijziging en je krijgt een melding."
@@ -41,7 +96,11 @@
     },
     "error": {
       "invalid_auth": "Het e-mailadres of wachtwoord klopt niet.",
-      "cannot_connect": "Kan geen verbinding maken. Probeer het later opnieuw."
+      "cannot_connect": "Kan geen verbinding maken. Probeer het later opnieuw.",
+      "link_refused": "De link werd geweigerd. Kopieer hem opnieuw: hij is misschien vernieuwd.",
+      "cannot_read": "Kan de agenda niet lezen. Controleer de link of het adres en probeer het opnieuw.",
+      "caldav_auth": "De gebruikersnaam of het wachtwoord werd geweigerd. Gebruik voor iCloud een app-specifiek wachtwoord.",
+      "no_calendars": "Dit account heeft geen agenda's."
     },
     "abort": {
       "already_configured": "Dit account is al ingesteld.",
@@ -50,23 +109,85 @@
   },
   "options": {
     "step": {
-      "init": {
+      "source": {
         "title": "Synchroniseren vanuit je eigen agenda",
-        "description": "Kies een eigen agenda: de afspraken daarin wijzigen je beschikbaarheid op de post. Gebruik hiervoor een aparte agenda, niet je hoofdagenda.\n\nAgenda's die Home Assistant nu heeft: {calendars}\n\nStaat de jouwe er niet bij? Voeg hem eerst toe en kies hem later onder **Configureren**:\n- **iCloud**: de CalDAV-integratie, URL `{icloud_url}`, met een app-specifiek wachtwoord\n- **Google**: de Google Calendar-integratie\n- **Outlook**: de Remote Calendar-integratie met de gepubliceerde ICS-link van de agenda, of MS365 Calendar uit HACS\n\nTitels: \"Niet beschikbaar\" of \"Unavailable\" maakt je niet beschikbaar, \"Beschikbaar\" of \"Available\" beschikbaar; de naam van een beschikbaarheidscode, zoals \"Vakantie\", zet die code. Laat de agenda leeg om niets te synchroniseren.",
+        "description": "Waar staat de agenda waarvan de afspraken je beschikbaarheid wijzigen? Gebruik hiervoor een aparte agenda, bijvoorbeeld \"BWR wijzigingen\", niet je hoofdagenda: elke afspraak erin wijzigt je beschikbaarheid. Je kunt dit later wijzigen onder **Configureren**.",
+        "menu_options": {
+          "keep": "Huidige agenda houden, instellingen wijzigen",
+          "google": "Google Agenda",
+          "outlook": "Outlook (Outlook.com, Microsoft 365)",
+          "icloud": "iCloud (iPhone, iPad, Mac)",
+          "caldav": "Andere CalDAV-dienst (Nextcloud, Fastmail en andere)",
+          "entity": "Een agenda die al in Home Assistant staat",
+          "none": "Niet synchroniseren, alleen mijn beschikbaarheid tonen"
+        }
+      },
+      "google": {
+        "title": "Google Agenda",
+        "description": "1. Open de instellingen van Google Agenda: {google_settings_url}\n2. Klik onder **Instellingen voor mijn agenda's** op de agenda om vanuit te synchroniseren.\n3. Kopieer onder **Agenda integreren** het **Geheim adres in iCal-indeling**.\n4. Plak het hieronder.\n\nHoud deze link geheim: iedereen die hem heeft, kan de agenda lezen.",
         "data": {
-          "source_calendar": "Agenda om vanuit te synchroniseren",
+          "ics_url": "Geheim adres in iCal-indeling"
+        }
+      },
+      "outlook": {
+        "title": "Outlook",
+        "description": "1. Open Outlook op het web (Outlook.com of Microsoft 365), dan **Instellingen → Agenda → Gedeelde agenda's**.\n2. Kies onder **Een agenda publiceren** de agenda en **Kan alle details weergeven**, en dan **Publiceren**.\n3. Kopieer de **ICS**-link en plak hem hieronder.\n\nOutlook werkt een gepubliceerde agenda met vertraging bij, soms van uren. Houd de link geheim: iedereen die hem heeft, kan de agenda lezen.",
+        "data": {
+          "ics_url": "ICS-link"
+        }
+      },
+      "icloud": {
+        "title": "iCloud",
+        "description": "Home Assistant leest je iCloud-agenda's met een app-specifiek wachtwoord, nooit met je eigen wachtwoord.\n\n1. Ga naar {apple_account_url}, dan **Inloggen en beveiliging → App-specifieke wachtwoorden**, en maak er een aan, bijvoorbeeld \"Home Assistant\".\n2. Vul hieronder je Apple Account en dat wachtwoord in.\n\nDaarna kies je de agenda.",
+        "data": {
+          "caldav_username": "Apple Account (e-mailadres)",
+          "caldav_password": "App-specifiek wachtwoord"
+        }
+      },
+      "caldav": {
+        "title": "Andere CalDAV-dienst",
+        "description": "Voor Nextcloud, Fastmail en andere diensten met CalDAV. Vul het CalDAV-adres in dat je dienst voor je account geeft, en je gebruikersnaam en wachtwoord. Sommige diensten willen hier een app-wachtwoord.",
+        "data": {
+          "caldav_url": "CalDAV-adres",
+          "caldav_username": "Gebruikersnaam",
+          "caldav_password": "Wachtwoord"
+        }
+      },
+      "caldav_calendar": {
+        "title": "Kies de agenda",
+        "description": "Kies de agenda om vanuit te synchroniseren. Elke afspraak erin wijzigt je beschikbaarheid.",
+        "data": {
+          "caldav_calendar": "Agenda"
+        }
+      },
+      "entity": {
+        "title": "Een agenda in Home Assistant",
+        "description": "Agenda's die Home Assistant nu heeft: {calendars}",
+        "data": {
+          "source_calendar": "Agenda"
+        }
+      },
+      "settings": {
+        "title": "Instellingen",
+        "description": "Titels van afspraken: \"Niet beschikbaar\" of \"Unavailable\" maakt je niet beschikbaar, \"Beschikbaar\" of \"Available\" beschikbaar. De naam van een beschikbaarheidscode, zoals \"Vakantie\", zet die code. De beschrijving van een afspraak wordt het commentaar.",
+        "data": {
           "membership": "Post",
           "lookahead_days": "Dagen vooruit",
           "default_availability": "Afspraken zonder een van die woorden in de titel maken je",
           "ignore_schedule_warnings": "Ook wijzigingen opslaan waardoor de post onderbezet raakt"
         },
         "data_description": {
-          "source_calendar": "Een eigen agenda, zoals iCloud (CalDAV), Google Agenda of Outlook (Remote Calendar of MS365). Geen FireServiceRota-agenda.",
           "membership": "De post waarvan de afspraken je beschikbaarheid wijzigen.",
           "lookahead_days": "Afspraken verder vooruit worden gesynchroniseerd zodra ze binnen dit aantal dagen vallen.",
           "ignore_schedule_warnings": "Uit: BrandweerRooster weigert zo'n wijziging en je krijgt een melding."
         }
       }
+    },
+    "error": {
+      "link_refused": "De link werd geweigerd. Kopieer hem opnieuw: hij is misschien vernieuwd.",
+      "cannot_read": "Kan de agenda niet lezen. Controleer de link of het adres en probeer het opnieuw.",
+      "caldav_auth": "De gebruikersnaam of het wachtwoord werd geweigerd. Gebruik voor iCloud een app-specifiek wachtwoord.",
+      "no_calendars": "Dit account heeft geen agenda's."
     },
     "abort": {
       "not_loaded": "De integratie draait niet. Los eerst het probleem daarmee op."

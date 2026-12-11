@@ -1,16 +1,32 @@
 {
   "domain": "fireservicerota_calendar",
   "name": "FireServiceRota Calendar",
-  "categories": ["productivity_information.calendars_todos"],
-  "codeowners": ["@cyberjunky"],
+  "categories": [
+    "productivity_information.calendars_todos"
+  ],
+  "codeowners": [
+    "@cyberjunky"
+  ],
   "config_flow": true,
-  "connectivity": ["cloud"],
-  "dependencies": ["calendar"],
+  "connectivity": [
+    "cloud"
+  ],
+  "dependencies": [
+    "calendar"
+  ],
   "documentation": "https://github.com/cyberjunky/home-assistant-fireservicerota_calendar",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/cyberjunky/home-assistant-fireservicerota_calendar/issues",
-  "loggers": ["aiofireservicerota"],
-  "requirements": ["aiofireservicerota==0.1.0"],
-  "version": "0.1.1"
+  "loggers": [
+    "aiofireservicerota",
+    "caldav",
+    "ical"
+  ],
+  "requirements": [
+    "aiofireservicerota==0.1.0",
+    "caldav>=1.4.0",
+    "ical>=11.0.0"
+  ],
+  "version": "0.2.0"
 }

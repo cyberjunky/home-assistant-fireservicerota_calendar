@@ -10,8 +10,9 @@ If you discover a security vulnerability in this integration, please report it p
 
 ### Network Communication
 
-This integration talks to the FireServiceRota or BrandweerRooster API over HTTPS. It reads
-other calendars only through Home Assistant itself and opens no ports.
+This integration talks to the FireServiceRota or BrandweerRooster API over HTTPS, and reads
+the calendar you sync from: a Google or Outlook calendar link, or an iCloud or other CalDAV
+account, also over HTTPS. It opens no ports.
 
 ### Credential Storage
 
@@ -21,6 +22,12 @@ in Home Assistant's configuration entries and can change your availability:
 - Keep your Home Assistant configuration secure
 - Do not share your Home Assistant backups without sanitizing sensitive data
 - If a backup leaks, change your FireServiceRota password, which revokes the tokens
+
+The calendar you sync from is stored there too: a Google or Outlook calendar link, which
+lets anyone who has it read that calendar, or an iCloud app-specific password, which gives
+access to your iCloud calendars and contacts. If a backup leaks, reset the link in Google or
+stop publishing in Outlook, and revoke the app-specific password at account.apple.com.
+Diagnostics leave all of these out.
 
 ### Best Practices
 

@@ -20,7 +20,7 @@ BrandweerRooster's calendar subscription is read-only. You can see your schedule
 
 - **Your availability as a calendar in Home Assistant:** one calendar per station, with the periods you are available, unavailable and on standby duty (kazernedienst). It works with the calendar dashboard card, automations and voice assistants.
 - **Change it from Home Assistant:** add, move or delete periods in the calendar, or use the `calendar.create_event` action in an automation.
-- **Sync from your own calendar:** events in an iCloud, Google, Outlook or other calendar in Home Assistant change your availability.
+- **Sync from your own calendar:** events in a Google, Outlook or iCloud calendar change your availability. The integration connects to them itself, so you need no other integration and no Google Cloud or Azure setup.
 - **Safe for the station:** by default, a change that would leave the station short of people is refused, and you get a notification. You can turn this off.
 - **Availability codes:** put the name of a code in the title, such as "Vakantie", and the code is set.
 - **Signs in once:** your password is used to get a token and is not stored.
@@ -32,7 +32,7 @@ Your phone / laptop ──sync──► iCloud / Google / Outlook ◄──reads
      (as usual)                  (stores the calendar)              (every 5 minutes)
 ```
 
-Your phone and Home Assistant never talk to each other directly. Both talk to your calendar service. Home Assistant only makes outgoing connections, so you **don't** need to open ports, set up a proxy or a certificate, or expose Home Assistant to the internet.
+Your phone and Home Assistant never talk to each other directly. Both talk to your calendar service: the integration reads Google, Outlook and iCloud itself. Home Assistant only makes outgoing connections, so you **don't** need to open ports, set up a proxy or a certificate, or expose Home Assistant to the internet.
 
 You keep the BrandweerRooster calendar subscription you already have, to see the result. It's best to use a separate calendar for the changes, for example "BWR Beschikbaarheid", and not your main calendar: every event in it changes your availability.
 
@@ -51,57 +51,71 @@ Copy `custom_components/fireservicerota_calendar` to the `custom_components` fol
 
 1. **Settings → Devices & services → Add integration → FireServiceRota Calendar.**
 2. Choose BrandweerRooster or FireServiceRota, and sign in with the email address and password of the app.
-3. Choose the calendar to sync from. The step lists the calendars Home Assistant has. If yours isn't there yet, leave it empty, add your calendar as described below, and choose it later under **Configure**.
+3. Choose where your calendar is: **Google**, **Outlook**, **iCloud**, another **CalDAV** service, a calendar **already in Home Assistant**, or **don't sync**. Each choice shows what to do, step by step; the details are below.
+4. Choose the station and the settings.
 
-You get a calendar for each station you belong to, named after the station in BrandweerRooster, such as `calendar.kazerne_noord_availability`.
+You get a calendar for each station you belong to, named after the station in BrandweerRooster, such as `calendar.kazerne_noord_availability`. To change the calendar or the settings later: **Settings → Devices & services → FireServiceRota Calendar → Configure**.
 
-## Syncing from your own calendar
+## Your calendar
 
-First add your own calendar to Home Assistant, then select it when you set up this integration, or later under **Configure**.
-
-### Step 1: add your calendar to Home Assistant
-
-<details>
-<summary><b>iCloud (iPhone, iPad, Mac)</b></summary>
-
-1. In the Calendar app, create a new iCloud calendar, for example "BWR Beschikbaarheid".
-2. Go to [account.apple.com](https://account.apple.com) → **Sign-In and Security → App-Specific Passwords** and create a password for Home Assistant.
-3. In Home Assistant, add the [CalDAV](https://www.home-assistant.io/integrations/caldav/) integration:
-   - URL: `https://caldav.icloud.com`
-   - Username: your Apple Account email address
-   - Password: the app-specific password
-4. Home Assistant now has a calendar entity for each of your iCloud calendars, such as `calendar.bwr_beschikbaarheid`.
-
-</details>
+First create a separate calendar for the changes, for example "BWR Beschikbaarheid", in the calendar app you use. Every event in it changes your availability, so don't use your main calendar.
 
 <details>
 <summary><b>Google Calendar (Android, web)</b></summary>
 
-1. In Google Calendar, create a new calendar, for example "BWR Beschikbaarheid".
-2. In Home Assistant, add the [Google Calendar](https://www.home-assistant.io/integrations/google/) integration. Its documentation explains how to create the Google credentials it needs.
-3. Home Assistant now has a calendar entity for each of your Google calendars.
+Google gives every calendar a private link in iCal format, which the integration reads.
+
+1. Open the [Google Calendar settings](https://calendar.google.com/calendar/r/settings).
+2. Under **Settings for my calendars**, click the calendar.
+3. Under **Integrate calendar**, copy the **Secret address in iCal format**.
+4. Paste it in the setup.
+
+Keep this link secret: anyone who has it can read the calendar. If it leaks, use **Reset** next to it in Google and enter the new link under Configure.
 
 </details>
 
 <details>
-<summary><b>Outlook (Microsoft 365, Outlook.com)</b></summary>
+<summary><b>Outlook (Outlook.com, Microsoft 365)</b></summary>
 
-Home Assistant itself has no Outlook integration. There are two options:
+Outlook can publish a calendar as an ICS link, which the integration reads.
 
-- **Remote Calendar (simplest).** In Outlook on the web, go to **Settings → Calendar → Shared calendars → Publish a calendar**, choose the calendar and **Can view all details**, and copy the **ICS** link. In Home Assistant, add the [Remote Calendar](https://www.home-assistant.io/integrations/remote_calendar/) integration with that link. Outlook updates a published calendar with a delay, so changes can take a while to reach Home Assistant. Anyone with the link can read the calendar, so keep it private.
-- **MS365 Calendar (faster).** Install the [MS365 Calendar](https://github.com/RogerSelwyn/MS365-Calendar) custom integration from HACS. It reads your calendar through Microsoft Graph, but needs an app registration in Microsoft Entra, as its documentation explains.
+1. Open Outlook on the web, then **Settings → Calendar → Shared calendars**.
+2. Under **Publish a calendar**, choose the calendar and **Can view all details**, then **Publish**.
+3. Copy the **ICS** link and paste it in the setup.
+
+Outlook updates a published calendar with a delay, sometimes of hours. Keep the link secret: anyone who has it can read the calendar.
 
 </details>
 
-Any other calendar in Home Assistant works too, such as Nextcloud or Fastmail through CalDAV, or a [Local Calendar](https://www.home-assistant.io/integrations/local_calendar/).
+<details>
+<summary><b>iCloud (iPhone, iPad, Mac)</b></summary>
 
-### Step 2: select it
+The integration reads your iCloud calendars with CalDAV, using an app-specific password, never your own password.
 
-In the last step of the setup, or later under **Settings → Devices & services → FireServiceRota Calendar → Configure**:
+1. Go to [account.apple.com](https://account.apple.com), then **Sign-In and Security → App-Specific Passwords**, and create one, for example "Home Assistant".
+2. Enter your Apple Account and that password in the setup.
+3. Choose the calendar from the list of your iCloud calendars.
 
-| Option | What it does |
+</details>
+
+<details>
+<summary><b>Other CalDAV services (Nextcloud, Fastmail and others)</b></summary>
+
+Enter the CalDAV address your service gives for your account, with your user name and password, and choose the calendar. Some services want an app password.
+
+</details>
+
+<details>
+<summary><b>A calendar already in Home Assistant</b></summary>
+
+Any calendar entity works, for example one from the CalDAV, Google Calendar, Remote Calendar or [Local Calendar](https://www.home-assistant.io/integrations/local_calendar/) integration. A Local Calendar is handy to try the sync without an external calendar.
+
+</details>
+
+### Settings
+
+| Setting | What it does |
 |---|---|
-| Calendar to sync from | Your own calendar from step 1. Leave it empty to sync nothing. |
 | Station | The station whose availability the events change, if you belong to more than one. |
 | Days ahead | How far ahead events are synced (default 60). Events further ahead are synced when they come closer. |
 | Events with neither word in the title make you | Unavailable (default) or available: what an event like "Tandarts" means. |
@@ -127,7 +141,7 @@ The event's description becomes the comment in BrandweerRooster. Without a descr
 
 ## Limitations
 
-- **Delay:** the sync runs every 5 minutes, and the CalDAV and Google integrations check your calendar every 15 minutes or so. Your phone then has to refresh the BrandweerRooster subscription. This is meant for planning ahead, not for "I'm leaving now".
+- **Delay:** the sync reads your calendar every 5 minutes; Outlook can take longer to update a published calendar. Your phone then has to refresh the BrandweerRooster subscription. This is meant for planning ahead, not for "I'm leaving now".
 - **Standby duty** (kazernedienst) can't be changed: that goes through a duty exchange in BrandweerRooster.
 - **Clearing is by period:** deleting an event clears *every* change in that period, including one you made in the BrandweerRooster app. Changes from other events that overlap are sent again.
 - **Changes in the BrandweerRooster calendar in Home Assistant:** only periods you set yourself can be moved or deleted, not the recurring schedule. Repeating events can't be added there.

@@ -1,4 +1,6 @@
 colorlog==6.12.0
 homeassistant>=2026.9.0
 aiofireservicerota==0.1.0
+caldav>=1.4.0
+ical>=11.0.0
 setuptools==84.2.1

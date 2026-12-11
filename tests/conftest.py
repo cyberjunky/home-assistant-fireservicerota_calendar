@@ -112,3 +112,48 @@ async def loaded_entry(
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     return config_entry
+
+
+ICS_URL = "https://calendar.example.com/private-secret/basic.ics"
+
+# A calendar as Google, Outlook or iCloud serves it: a weekly repeating evening, and a
+# holiday as an all-day event
+ICS = """BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Example//Calendar//EN
+BEGIN:VEVENT
+UID:evening@example.com
+DTSTAMP:20261201T000000Z
+DTSTART;TZID=Europe/Amsterdam:20261214T180000
+DTEND;TZID=Europe/Amsterdam:20261214T230000
+RRULE:FREQ=WEEKLY;COUNT=2
+SUMMARY:Niet beschikbaar
+DESCRIPTION:Training voetbal
+END:VEVENT
+BEGIN:VEVENT
+UID:holiday@example.com
+DTSTAMP:20261201T000000Z
+DTSTART;VALUE=DATE:20261224
+DTEND;VALUE=DATE:20261227
+SUMMARY:Vakantie
+END:VEVENT
+END:VCALENDAR
+"""
+
+
+@pytest.fixture
+def mock_caldav() -> Generator[MagicMock]:
+    """A CalDAV account with two calendars; the second one holds ICS."""
+    client = MagicMock()
+    client.__enter__.return_value = client
+    personal = MagicMock(url="https://caldav.icloud.com/1/calendars/home/", name="x")
+    personal.name = "Privé"
+    changes = MagicMock(url="https://caldav.icloud.com/1/calendars/bwr/")
+    changes.name = "BWR wijzigingen"
+    client.principal.return_value.calendars.return_value = [personal, changes]
+    client.calendar.return_value.search.return_value = [MagicMock(data=ICS)]
+    with patch(
+        "custom_components.fireservicerota_calendar.sources.DAVClient", return_value=client
+    ) as client_class:
+        client.created = client_class
+        yield client
