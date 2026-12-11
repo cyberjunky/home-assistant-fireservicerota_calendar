@@ -28,7 +28,7 @@
       },
       "google": {
         "title": "Google Agenda",
-        "description": "1. Open de instellingen van Google Agenda: {google_settings_url}\n2. Klik onder **Instellingen voor mijn agenda's** op de agenda om vanuit te synchroniseren.\n3. Kopieer onder **Agenda integreren** het **Geheim adres in iCal-indeling**.\n4. Plak het hieronder.\n\nHoud deze link geheim: iedereen die hem heeft, kan de agenda lezen.",
+        "description": "1. Open de instellingen van Google Agenda: {google_settings_url}\n2. Klik onder **Instellingen voor mijn agenda's** op de agenda om vanuit te synchroniseren.\n3. Kopieer onder **Agenda integreren** het **Geheim adres in iCal-indeling**.\n4. Plak het hieronder.\n\nHoud deze link geheim: iedereen die hem heeft, kan de agenda lezen.\n\nBij een Google Workspace-account is het geheime adres er alleen als de beheerder toestaat dat alle details van afspraken buiten de organisatie gedeeld worden (Beheerdersconsole → Apps → Google Workspace → Agenda → Instellingen voor delen).",
         "data": {
           "ics_url": "Geheim adres in iCal-indeling"
         }
@@ -97,10 +97,13 @@
     "error": {
       "invalid_auth": "Het e-mailadres of wachtwoord klopt niet.",
       "cannot_connect": "Kan geen verbinding maken. Probeer het later opnieuw.",
-      "link_refused": "De link werd geweigerd. Kopieer hem opnieuw: hij is misschien vernieuwd.",
+      "link_refused": "De dienst gaf geen agenda op deze link. Kopieer de link opnieuw: hij is misschien onvolledig, vernieuwd of niet meer gepubliceerd.",
       "cannot_read": "Kan de agenda niet lezen. Controleer de link of het adres en probeer het opnieuw.",
       "caldav_auth": "De gebruikersnaam of het wachtwoord werd geweigerd. Gebruik voor iCloud een app-specifiek wachtwoord.",
-      "no_calendars": "Dit account heeft geen agenda's."
+      "no_calendars": "Dit account heeft geen agenda's.",
+      "google_not_ical": "Dit is een webpagina van Google Agenda, geen agendalink. Kopieer het **Geheim adres in iCal-indeling**: dat eindigt op /basic.ics.",
+      "google_public_link": "Dit is het openbare adres, dat alleen werkt voor een openbare agenda. Gebruik het **Geheim adres in iCal-indeling** eronder: dat eindigt op /private-…/basic.ics. De agenda hoeft niet openbaar.",
+      "google_link_refused": "Google gaf geen agenda op deze link. Kopieer het **Geheim adres in iCal-indeling** opnieuw: het eindigt op /private-…/basic.ics, en is nieuw na een reset. Bij een Google Workspace-account ontbreekt de optie als de beheerder extern delen beperkt tot alleen beschikbaarheid (vrij/bezet)."
     },
     "abort": {
       "already_configured": "Dit account is al ingesteld.",
@@ -124,7 +127,7 @@
       },
       "google": {
         "title": "Google Agenda",
-        "description": "1. Open de instellingen van Google Agenda: {google_settings_url}\n2. Klik onder **Instellingen voor mijn agenda's** op de agenda om vanuit te synchroniseren.\n3. Kopieer onder **Agenda integreren** het **Geheim adres in iCal-indeling**.\n4. Plak het hieronder.\n\nHoud deze link geheim: iedereen die hem heeft, kan de agenda lezen.",
+        "description": "1. Open de instellingen van Google Agenda: {google_settings_url}\n2. Klik onder **Instellingen voor mijn agenda's** op de agenda om vanuit te synchroniseren.\n3. Kopieer onder **Agenda integreren** het **Geheim adres in iCal-indeling**.\n4. Plak het hieronder.\n\nHoud deze link geheim: iedereen die hem heeft, kan de agenda lezen.\n\nBij een Google Workspace-account is het geheime adres er alleen als de beheerder toestaat dat alle details van afspraken buiten de organisatie gedeeld worden (Beheerdersconsole → Apps → Google Workspace → Agenda → Instellingen voor delen).",
         "data": {
           "ics_url": "Geheim adres in iCal-indeling"
         }
@@ -184,10 +187,13 @@
       }
     },
     "error": {
-      "link_refused": "De link werd geweigerd. Kopieer hem opnieuw: hij is misschien vernieuwd.",
+      "link_refused": "De dienst gaf geen agenda op deze link. Kopieer de link opnieuw: hij is misschien onvolledig, vernieuwd of niet meer gepubliceerd.",
       "cannot_read": "Kan de agenda niet lezen. Controleer de link of het adres en probeer het opnieuw.",
       "caldav_auth": "De gebruikersnaam of het wachtwoord werd geweigerd. Gebruik voor iCloud een app-specifiek wachtwoord.",
-      "no_calendars": "Dit account heeft geen agenda's."
+      "no_calendars": "Dit account heeft geen agenda's.",
+      "google_not_ical": "Dit is een webpagina van Google Agenda, geen agendalink. Kopieer het **Geheim adres in iCal-indeling**: dat eindigt op /basic.ics.",
+      "google_public_link": "Dit is het openbare adres, dat alleen werkt voor een openbare agenda. Gebruik het **Geheim adres in iCal-indeling** eronder: dat eindigt op /private-…/basic.ics. De agenda hoeft niet openbaar.",
+      "google_link_refused": "Google gaf geen agenda op deze link. Kopieer het **Geheim adres in iCal-indeling** opnieuw: het eindigt op /private-…/basic.ics, en is nieuw na een reset. Bij een Google Workspace-account ontbreekt de optie als de beheerder extern delen beperkt tot alleen beschikbaarheid (vrij/bezet)."
     },
     "abort": {
       "not_loaded": "De integratie draait niet. Los eerst het probleem daarmee op."

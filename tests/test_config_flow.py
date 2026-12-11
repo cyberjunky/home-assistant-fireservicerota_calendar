@@ -326,3 +326,52 @@ async def test_options_own_calendar_refused(
         await hass.config_entries.options.async_configure(
             result["flow_id"], {CONF_SOURCE_CALENDAR: "calendar.kazerne_noord_availability"}
         )
+
+
+GOOGLE = "https://calendar.google.com/calendar/ical/c_abc%40group.calendar.google.com"
+
+
+@pytest.mark.parametrize(
+    ("url", "reply", "error"),
+    [
+        # The public address of a calendar that isn't public
+        (f"{GOOGLE}/public/basic.ics", {"status": 404}, "google_public_link"),
+        # The secret address after a reset, or on a Workspace account that blocks it
+        (f"{GOOGLE}/private-0123abcd/basic.ics", {"status": 404}, "google_link_refused"),
+        # A web page instead of a calendar link: refused without downloading
+        (
+            "https://calendar.google.com/calendar/embed?src=c_abc%40group.calendar.google.com",
+            None,
+            "google_not_ical",
+        ),
+        ("https://calendar.google.com/calendar/r/settings", None, "google_not_ical"),
+    ],
+)
+async def test_google_link_errors(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    aioclient_mock: AiohttpClientMocker,
+    url: str,
+    reply: dict[str, Any] | None,
+    error: str,
+) -> None:
+    """Google links that give no calendar explain which link to use."""
+    if reply is not None:
+        aioclient_mock.get(url, **reply)
+    result = await _choose(hass, await _sign_in(hass), "google")
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_ICS_URL: url})
+    assert result["errors"] == {CONF_ICS_URL: error}
+    if reply is None:
+        assert aioclient_mock.call_count == 0
+
+
+async def test_google_public_link_of_public_calendar(
+    hass: HomeAssistant, mock_api: MagicMock, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The public address works when the calendar is public."""
+    aioclient_mock.get(f"{GOOGLE}/public/basic.ics", text=ICS)
+    result = await _choose(hass, await _sign_in(hass), "google")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_ICS_URL: f"{GOOGLE}/public/basic.ics"}
+    )
+    assert result["step_id"] == "settings"

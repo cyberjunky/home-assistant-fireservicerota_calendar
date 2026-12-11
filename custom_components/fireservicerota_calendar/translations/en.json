@@ -28,7 +28,7 @@
       },
       "google": {
         "title": "Google Calendar",
-        "description": "1. Open the Google Calendar settings: {google_settings_url}\n2. Under **Settings for my calendars**, click the calendar to sync from.\n3. Under **Integrate calendar**, copy the **Secret address in iCal format**.\n4. Paste it below.\n\nKeep this link secret: anyone who has it can read the calendar.",
+        "description": "1. Open the Google Calendar settings: {google_settings_url}\n2. Under **Settings for my calendars**, click the calendar to sync from.\n3. Under **Integrate calendar**, copy the **Secret address in iCal format**.\n4. Paste it below.\n\nKeep this link secret: anyone who has it can read the calendar.\n\nOn a Google Workspace account, the secret address is only there when the admin allows sharing all event details outside the organisation (Admin console → Apps → Google Workspace → Calendar → Sharing settings).",
         "data": {
           "ics_url": "Secret address in iCal format"
         }
@@ -97,10 +97,13 @@
     "error": {
       "invalid_auth": "The email address or password is not correct.",
       "cannot_connect": "Could not connect. Try again later.",
-      "link_refused": "The link was refused. Copy it again: it may have been reset.",
+      "link_refused": "The service gave no calendar at this link. Copy the link again: it may be incomplete, reset or no longer published.",
       "cannot_read": "Could not read the calendar. Check the link or address and try again.",
       "caldav_auth": "The user name or password was refused. For iCloud, use an app-specific password.",
-      "no_calendars": "This account has no calendars."
+      "no_calendars": "This account has no calendars.",
+      "google_not_ical": "This is a Google Calendar web page, not a calendar link. Copy the **Secret address in iCal format**: it ends in /basic.ics.",
+      "google_public_link": "This is the public address, which works only for a public calendar. Use the **Secret address in iCal format** below it instead: it ends in /private-…/basic.ics. No need to make the calendar public.",
+      "google_link_refused": "Google gave no calendar at this link. Copy the **Secret address in iCal format** again: it ends in /private-…/basic.ics, and is new after a reset. On a Google Workspace account the option is missing when the admin limits external sharing to free/busy information."
     },
     "abort": {
       "already_configured": "This account is already set up.",
@@ -124,7 +127,7 @@
       },
       "google": {
         "title": "Google Calendar",
-        "description": "1. Open the Google Calendar settings: {google_settings_url}\n2. Under **Settings for my calendars**, click the calendar to sync from.\n3. Under **Integrate calendar**, copy the **Secret address in iCal format**.\n4. Paste it below.\n\nKeep this link secret: anyone who has it can read the calendar.",
+        "description": "1. Open the Google Calendar settings: {google_settings_url}\n2. Under **Settings for my calendars**, click the calendar to sync from.\n3. Under **Integrate calendar**, copy the **Secret address in iCal format**.\n4. Paste it below.\n\nKeep this link secret: anyone who has it can read the calendar.\n\nOn a Google Workspace account, the secret address is only there when the admin allows sharing all event details outside the organisation (Admin console → Apps → Google Workspace → Calendar → Sharing settings).",
         "data": {
           "ics_url": "Secret address in iCal format"
         }
@@ -184,10 +187,13 @@
       }
     },
     "error": {
-      "link_refused": "The link was refused. Copy it again: it may have been reset.",
+      "link_refused": "The service gave no calendar at this link. Copy the link again: it may be incomplete, reset or no longer published.",
       "cannot_read": "Could not read the calendar. Check the link or address and try again.",
       "caldav_auth": "The user name or password was refused. For iCloud, use an app-specific password.",
-      "no_calendars": "This account has no calendars."
+      "no_calendars": "This account has no calendars.",
+      "google_not_ical": "This is a Google Calendar web page, not a calendar link. Copy the **Secret address in iCal format**: it ends in /basic.ics.",
+      "google_public_link": "This is the public address, which works only for a public calendar. Use the **Secret address in iCal format** below it instead: it ends in /private-…/basic.ics. No need to make the calendar public.",
+      "google_link_refused": "Google gave no calendar at this link. Copy the **Secret address in iCal format** again: it ends in /private-…/basic.ics, and is new after a reset. On a Google Workspace account the option is missing when the admin limits external sharing to free/busy information."
     },
     "abort": {
       "not_loaded": "The integration is not running. Fix the problem with it first."

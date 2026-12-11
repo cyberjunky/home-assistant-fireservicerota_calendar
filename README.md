@@ -72,6 +72,10 @@ Google gives every calendar a private link in iCal format, which the integration
 
 Keep this link secret: anyone who has it can read the calendar. If it leaks, use **Reset** next to it in Google and enter the new link under Configure.
 
+Use the **secret** address, which ends in `/private-…/basic.ics`, not the public address above it, which ends in `/public/basic.ics`. The calendar doesn't need to be public.
+
+**Google Workspace** (a work or organisation account): the secret address is missing when the admin limits sharing outside the organisation to free/busy information. The admin can change this in the [Admin console](https://admin.google.com) under **Apps → Google Workspace → Calendar → Sharing settings**: set the external sharing option, for secondary calendars and if needed for primary calendars, to at least **Share all information, but outsiders cannot change calendars**. It can take up to a day before the secret address appears. Or use a personal Google account.
+
 </details>
 
 <details>

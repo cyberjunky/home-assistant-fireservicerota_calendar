@@ -78,6 +78,9 @@ from .sources import (
     IcsSource,
     SourceAuthError,
     SourceError,
+    is_google_ical_link,
+    is_google_link,
+    is_google_public_link,
     list_caldav_calendars,
 )
 
@@ -122,6 +125,16 @@ def _own_calendars(hass: HomeAssistant) -> list[str]:
         for entry in er.async_get(hass).entities.values()
         if entry.platform == DOMAIN and entry.domain == CALENDAR_DOMAIN
     )
+
+
+def _refused_error(url: str) -> str:
+    """The error for a link the calendar service refused."""
+    if is_google_public_link(url):
+        # The public address of a calendar that isn't public
+        return "google_public_link"
+    if is_google_link(url):
+        return "google_link_refused"
+    return "link_refused"
 
 
 def _settings_schema(stations: list[Station]) -> vol.Schema:
@@ -207,16 +220,21 @@ class SyncSteps:
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            source = IcsSource(self.hass, user_input[CONF_ICS_URL], kind)
-            try:
-                await source.async_fetch()
-            except SourceAuthError:
-                errors[CONF_ICS_URL] = "link_refused"
-            except SourceError:
-                errors[CONF_ICS_URL] = "cannot_read"
+            url = user_input[CONF_ICS_URL]
+            if is_google_link(url) and not is_google_ical_link(url):
+                # A web page or embed link: never a calendar
+                errors[CONF_ICS_URL] = "google_not_ical"
             else:
-                self._sync = {CONF_SOURCE_TYPE: kind, CONF_ICS_URL: source.url}
-                return await self.async_step_settings()
+                source = IcsSource(self.hass, url, kind)
+                try:
+                    await source.async_fetch()
+                except SourceAuthError:
+                    errors[CONF_ICS_URL] = _refused_error(url)
+                except SourceError:
+                    errors[CONF_ICS_URL] = "cannot_read"
+                else:
+                    self._sync = {CONF_SOURCE_TYPE: kind, CONF_ICS_URL: source.url}
+                    return await self.async_step_settings()
         current = self._current()
         if user_input is not None:
             suggested: Mapping[str, Any] = user_input

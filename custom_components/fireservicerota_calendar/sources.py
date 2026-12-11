@@ -12,6 +12,7 @@ import datetime as dt
 import logging
 from dataclasses import dataclass
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 import aiohttp
 from caldav.davclient import DAVClient
@@ -100,6 +101,29 @@ def normalize_ics_url(url: str) -> str:
     if url.startswith("webcal://"):
         return f"https://{url.removeprefix('webcal://')}"
     return url
+
+
+GOOGLE_HOST = "calendar.google.com"
+
+
+def is_google_link(url: str) -> bool:
+    """Whether a link is a Google Calendar link."""
+    return urlsplit(normalize_ics_url(url)).hostname == GOOGLE_HOST
+
+
+def is_google_ical_link(url: str) -> bool:
+    """Whether a Google Calendar link is an iCal address, not a web page or embed link."""
+    parts = urlsplit(normalize_ics_url(url))
+    return parts.hostname == GOOGLE_HOST and parts.path.startswith("/calendar/ical/")
+
+
+def is_google_public_link(url: str) -> bool:
+    """Whether a Google iCal address is the public one, not the secret one.
+
+    The public address ends in /public/basic.ics and works only for a public calendar;
+    the secret address ends in /private-<code>/basic.ics and works for any calendar.
+    """
+    return is_google_ical_link(url) and "/public/" in urlsplit(normalize_ics_url(url)).path
 
 
 class IcsSource:
