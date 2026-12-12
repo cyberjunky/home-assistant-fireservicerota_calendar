@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import replace
 from typing import Any, cast
 from urllib.parse import unquote
 from uuid import uuid4
@@ -166,6 +167,14 @@ class DavCalendar:
             except GoneError:
                 return None
 
+    def _written(self, client: DAVClient, uid: str, content: Content) -> CalendarItem:
+        """The event as the service stored it."""
+        _, item = self._get(client, uid)
+        if (item.content["start"], item.content["end"]) != (content["start"], content["end"]):
+            # The user moved it since: what was written is what the next sync compares with
+            return replace(item, content=content)
+        return item
+
     def _insert(self, content: Content) -> CalendarItem:
         uid = f"{UID_PREFIX}{self.owner}-{uuid4().hex}"
         event = IEvent()
@@ -178,7 +187,7 @@ class DavCalendar:
         calendar.add_component(event)
         with self._open() as client:
             self._request(client, "PUT", uid, calendar.to_ical().decode(), If_None_Match="*")
-            return self._get(client, uid)[1]
+            return self._written(client, uid, content)
 
     def _unchanged(self, client: DAVClient, item: CalendarItem) -> tuple[str, dict[str, str]]:
         """The calendar object, when it still is what was read before."""
@@ -195,7 +204,7 @@ class DavCalendar:
             _fill(event, content)
             _set(event, "SEQUENCE", int(event.get("SEQUENCE", 0)) + 1)
             self._request(client, "PUT", item.id, calendar.to_ical().decode(), **match)
-            return self._get(client, item.id)[1]
+            return self._written(client, item.id, content)
 
     def _delete(self, item: CalendarItem) -> None:
         with self._open() as client:

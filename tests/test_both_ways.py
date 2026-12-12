@@ -29,6 +29,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from radicale import config as radicale_config
 from radicale.app import Application
 
+from custom_components.fireservicerota_calendar.dav import DavCalendar
 from custom_components.fireservicerota_calendar.outlook import OUTLOOK, PROPERTY
 
 from .conftest import AMS, at
@@ -393,6 +394,73 @@ async def test_refused_change(
     assert calendar.shown() == BLOCKS
     [notification] = hass.data["persistent_notification"].values()
     assert notification["message"].count("Understaffed") == 2
+
+
+async def test_edit_during_a_sync_is_kept(
+    hass: HomeAssistant,
+    calendar: FakeOutlook | Dav,
+    schedule: FakeSchedule,  # noqa: F811
+    mock_api: MagicMock,
+    freezer,
+) -> None:
+    """An event that is edited again before it is put back keeps the last edit."""
+
+    def edit_and_refuse(*args: Any, **kwargs: Any) -> dict:
+        mock_api.set_availability.side_effect = schedule.set
+        calendar.move(at(13, 12), at(13, 12), at(13, 22))
+        raise FireServiceRotaScheduleWarningError("Understaffed")
+
+    mock_api.set_availability.side_effect = edit_and_refuse
+    calendar.move(at(13, 12), at(13, 12), at(13, 20))
+    for _ in range(2):
+        await _sync(hass, freezer)
+        assert calendar.shown()[1] == ("Available", at(13, 12), at(13, 22))
+    assert schedule.changes == [(at(13, 12), at(13, 22), True, None)]
+
+
+@pytest.mark.parametrize("calendar", ["outlook"], indirect=True)
+async def test_outlook_edit_before_delete_is_kept(
+    hass: HomeAssistant,
+    calendar: FakeOutlook,
+    schedule: FakeSchedule,  # noqa: F811
+    mock_api: MagicMock,
+    config_entry: MockConfigEntry,
+) -> None:
+    """An event that is no longer needed is not deleted when the user just changed it."""
+    schedule.set(7, at(13, 12), at(13, 18), False)
+
+    def edit_and_get(*args: Any) -> list:
+        mock_api.get_schedule.side_effect = schedule.get
+        calendar.move(at(13, 12), at(13, 14), at(13, 20))
+        return [i for i in schedule.get(*args) if i.available]
+
+    mock_api.get_schedule.side_effect = edit_and_get
+    await config_entry.runtime_data.sync.async_sync()
+    assert calendar.shown()[1] == ("Available", at(13, 14), at(13, 20))
+
+
+@pytest.mark.parametrize("calendar", ["dav"], indirect=True)
+async def test_caldav_edit_right_after_a_write_is_kept(
+    hass: HomeAssistant,
+    calendar: Dav,
+    schedule: FakeSchedule,  # noqa: F811
+    freezer,
+) -> None:
+    """CalDAV is read back after a write: what the user changed in between is an edit."""
+    request = DavCalendar._request
+
+    def write_and_edit(self: DavCalendar, client: Any, method: str, *args: Any, **kw: Any) -> Any:
+        response = request(self, client, method, *args, **kw)
+        if method == "PUT":
+            calendar.move(at(13, 12), at(13, 12), at(13, 21))
+        return response
+
+    schedule.set(7, at(13, 18), at(13, 19), True)
+    with patch.object(DavCalendar, "_request", write_and_edit):
+        await _sync(hass, freezer)
+    await _sync(hass, freezer)
+    assert calendar.shown()[1] == ("Available", at(13, 12), at(13, 21))
+    assert schedule.changes[-1] == (at(13, 12), at(13, 21), True, None)
 
 
 @pytest.mark.parametrize("calendar", ["dav"], indirect=True)

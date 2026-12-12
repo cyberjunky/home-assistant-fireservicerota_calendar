@@ -162,8 +162,15 @@ class OutlookCalendar(AccountCalendar):
         )
         return _parse(event)
 
+    async def _async_check_unchanged(self, item: CalendarItem) -> None:
+        """Read the event again: Graph documents no conditional change for events."""
+        current = await self.async_get(item.id)
+        if current is None or current.content != item.content or current.owner != item.owner:
+            raise GoneError("Changed by the user")
+
     async def async_patch(self, item: CalendarItem, content: Content) -> CalendarItem:
-        """Change an event."""
+        """Change an event, unless the user changed it since it was read."""
+        await self._async_check_unchanged(item)
         return _parse(
             await self._async_call(
                 "PATCH", f"events/{quote(item.id, safe='')}", json=_body(content)
@@ -171,7 +178,8 @@ class OutlookCalendar(AccountCalendar):
         )
 
     async def async_delete(self, item: CalendarItem) -> None:
-        """Delete an event."""
+        """Delete an event, unless the user changed it since it was read."""
+        await self._async_check_unchanged(item)
         await self._async_call("DELETE", f"events/{quote(item.id, safe='')}")
 
 
