@@ -20,7 +20,13 @@ from homeassistant.exceptions import OAuth2TokenRequestReauthError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.config_entry_oauth2_flow import LocalOAuth2Implementation
 
-from .const import CONF_CLIENT_ID, CONF_CLIENT_SECRET, CONF_OAUTH_TOKEN, DOMAIN
+from .const import (
+    CHECK_INTERVAL_ACCOUNT,
+    CONF_CLIENT_ID,
+    CONF_CLIENT_SECRET,
+    CONF_OAUTH_TOKEN,
+    DOMAIN,
+)
 from .sources import SourceAuthError, SourceError
 from .twoway import CalendarInfo, GoneError, TwoWayCalendar
 
@@ -150,6 +156,8 @@ class AccountApi:
 
 class AccountCalendar(TwoWayCalendar, ABC):
     """A calendar of an account."""
+
+    check_interval = CHECK_INTERVAL_ACCOUNT
 
     def __init__(self, api: AccountApi, calendar_id: str, owner: str) -> None:
         """Open a calendar; owner is the config entry that makes events in it."""

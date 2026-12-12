@@ -400,6 +400,55 @@ async def test_delete_event_in_google(
     assert google.shown() == BLOCKS
 
 
+async def test_edit_is_picked_up_between_syncs(
+    hass: HomeAssistant,
+    google: FakeGoogle,
+    schedule: FakeSchedule,
+    synced,
+    freezer,
+    mock_api: MagicMock,
+) -> None:
+    """Google is read every 30 seconds; FireServiceRota only when something changed in it."""
+
+    async def wait() -> None:
+        freezer.tick(timedelta(seconds=30))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    # The first sync made events, so the calendar is different once more
+    await wait()
+    sync = synced.runtime_data.sync
+    last_sync = sync.last_sync
+    with patch.object(sync.mirror, "async_write", wraps=sync.mirror.async_write) as write:
+        await wait()
+        assert write.call_count == 0
+        assert sync.last_sync == last_sync
+
+        google.move(google.find(at(13, 12)), at(13, 12), at(13, 20))
+        await wait()
+        assert write.called
+    # The write is seen as a change once; after that it is quiet again
+    await wait()
+    await wait()
+    with patch.object(sync.mirror, "async_write", wraps=sync.mirror.async_write) as write:
+        await wait()
+        await wait()
+        assert write.call_count == 0
+    assert schedule.changes == [(at(13, 12), at(13, 20), True, None)]
+
+    # Not reachable: the next full sync tries again, not every check
+    google.move(google.find(at(13, 12)), at(13, 12), at(13, 21))
+    mock_api.set_availability.side_effect = FireServiceRotaConnectionError("Down")
+    mock_api.set_availability.reset_mock()
+    await wait()
+    await wait()
+    assert mock_api.set_availability.call_count == 1
+    assert sync.last_error == "Down"
+    mock_api.set_availability.side_effect = schedule.set
+    await _sync(hass, freezer)
+    assert schedule.changes[-1] == (at(13, 12), at(13, 21), True, None)
+
+
 async def test_edit_during_a_sync_is_kept(
     hass: HomeAssistant,
     google: FakeGoogle,

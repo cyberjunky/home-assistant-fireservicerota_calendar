@@ -32,7 +32,7 @@ It works both ways with **Google Calendar, Outlook, iCloud** and other CalDAV ca
 Your phone / laptop ◄──► Google / Outlook / iCloud ◄──► Home Assistant ◄──► BrandweerRooster
 ```
 
-Your phone and Home Assistant never talk to each other directly. Both talk to your calendar service. Home Assistant only makes outgoing connections, so you **don't** need to open ports or expose Home Assistant to the internet. It syncs every 5 minutes.
+Your phone and Home Assistant never talk to each other directly. Both talk to your calendar service. Home Assistant only makes outgoing connections, so you **don't** need to open ports or expose Home Assistant to the internet. A change in your Google or Outlook calendar is picked up within about 30 seconds, in iCloud or CalDAV within about 2 minutes, and a change in BrandweerRooster within about a minute (changes more than 14 days ahead: 5 minutes). Calendar links are read every 5 minutes.
 
 ## Installation
 
@@ -77,6 +77,8 @@ Your main calendar is fine: with **Other events** on **Ignore them**, the defaul
 
 Google lets an app write to your calendar only with an OAuth client of your own. You create it once; it is free.
 
+Before you sign in, open [my.home-assistant.io](https://my.home-assistant.io) in the same browser and check that it has the address of the Home Assistant you are setting up. The sign-in comes back through it.
+
 1. [Enable the Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com). Create a project if Google asks for one.
 2. Set up the [consent screen](https://console.cloud.google.com/auth/overview):
    - **Google Workspace:** choose audience **Internal**.
@@ -91,6 +93,8 @@ Google lets an app write to your calendar only with an OAuth client of your own.
 <summary><b>Outlook (Outlook.com, Microsoft 365)</b></summary>
 
 Microsoft lets an app write to your calendar only with an app registration of your own. You create it once; it is free.
+
+Before you sign in, open [my.home-assistant.io](https://my.home-assistant.io) in the same browser and check that it has the address of the Home Assistant you are setting up. The sign-in comes back through it.
 
 1. Open the [app registrations](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade) and choose **New registration**. With a personal Outlook.com account you first need a free Azure account.
 2. Under **Supported account types** choose accounts in any organizational directory **and personal Microsoft accounts**.
@@ -187,19 +191,56 @@ The event's description becomes the comment in BrandweerRooster. Without a descr
 
 For events you add yourself:
 
-- **New event:** you are made (un)available for its period, within about 5 minutes. When the event has already started, only the remaining part is sent.
+- **New event:** you are made (un)available for its period, at the next sync. When the event has already started, only the remaining part is sent.
 - **Moved or changed event:** the old period is cleared and the new one is sent.
 - **Deleted event:** the period is cleared, so your recurring schedule applies again.
 - **Refused event:** you get a notification with the reason. It isn't sent again until you change or delete the event.
 
 ## Limitations
 
-- **Delay:** the sync reads your calendar every 5 minutes; Outlook can take longer to update a published calendar. This is meant for planning ahead, not for "I'm leaving now".
+- **Delay:** your phone first has to send a change to your calendar service, and then the sync has to pick it up. Calendar links are read every 5 minutes, and Outlook can take longer to update a published calendar. This is meant for planning ahead, not for "I'm leaving now".
 - **Standby duty** (kazernedienst) can't be changed: that goes through a duty exchange in BrandweerRooster.
 - **Clearing is by period:** deleting an event clears *every* change in that period, including one you made in the BrandweerRooster app. Changes from other events that overlap are sent again.
 - **Changes in the BrandweerRooster calendar in Home Assistant:** your recurring schedule itself never changes. Deleting one of its blocks makes you unavailable for that period, and shortening or moving a block makes you unavailable for the part you dropped. A block longer than a day is not removed in one go: add a "Niet beschikbaar" event instead. Repeating events can't be added there.
 - **Both ways:** your availability is in your calendar for the number of days ahead you chose. Events you move beyond that disappear from your calendar until they come closer, but the change is made.
 - When you switch off the sync, the changes it made stay in BrandweerRooster.
+
+## Troubleshooting
+
+<details>
+<summary><b>"Invalid state. Is My Home Assistant configured to go to the right instance?"</b></summary>
+
+After signing in to Google or Microsoft you came back at another Home Assistant, or Home Assistant was restarted in the meantime.
+
+1. Open [my.home-assistant.io](https://my.home-assistant.io) in the same browser, and set the address you use for this Home Assistant, with `http://` or `https://` and the port.
+2. Close the sign-in page and start the setup or **⋮ → Reconfigure** again. The client ID and secret stay the same.
+
+</details>
+
+<details>
+<summary><b>A change on my phone doesn't reach BrandweerRooster</b></summary>
+
+First look in the **online** calendar, such as [calendar.google.com](https://calendar.google.com).
+
+**The change isn't there:** your phone hasn't sent it yet. For Google Calendar on Android:
+
+1. In the Google Calendar app, open **☰ → Settings**, tap the calendar and turn on **Sync**.
+2. In the Android settings, open your account → **Account sync**, turn on **Calendar** and choose **Sync now**.
+3. Check that the event is in the account and the calendar you chose in the setup.
+4. Turn off Battery Saver and Data Saver, and allow background data for the app.
+
+Until this works, don't change the same event online as well: the late change from your phone can overwrite it.
+
+**The change is there:** wait a few minutes. Then look for a notification in Home Assistant, and at `last_error` under `sync` in the [diagnostics](#diagnostics).
+
+</details>
+
+<details>
+<summary><b>An event jumps back after I change it</b></summary>
+
+BrandweerRooster refused the change, or it was standby duty. The notification in Home Assistant has the reason.
+
+</details>
 
 ## Diagnostics
 

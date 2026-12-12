@@ -57,5 +57,8 @@ DEFAULT_IGNORE_WARNINGS: Final = False
 
 # How far ahead the coordinator reads the schedule, for the current and next event
 SCHEDULE_DAYS: Final = 14
-UPDATE_INTERVAL: Final = timedelta(minutes=5)
+UPDATE_INTERVAL: Final = timedelta(minutes=1)
 SYNC_INTERVAL: Final = timedelta(minutes=5)
+# In between, a two-way calendar is read to see if anything changed in it
+CHECK_INTERVAL_ACCOUNT: Final = timedelta(seconds=30)
+CHECK_INTERVAL_DAV: Final = timedelta(minutes=2)

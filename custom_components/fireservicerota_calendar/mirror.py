@@ -155,7 +155,15 @@ class Mirror:
         self._store = _store(hass, entry.entry_id)
         self._data: MirrorData | None = None
         self._live: dict[str, CalendarItem] = {}
+        self._last_read: list[CalendarItem] | None = None
+        # Whether the calendar was different the last time it was read
+        self.changed = False
         self._start = self._end = dt_util.now()
+
+    @property
+    def check_interval(self) -> dt.timedelta:
+        """How often to look for changes in the calendar."""
+        return self._source.check_interval
 
     @property
     def count(self) -> int:
@@ -191,6 +199,10 @@ class Mirror:
         self._start = dt_util.start_of_local_day(today.date() - dt.timedelta(days=1))
         self._end = dt_util.start_of_local_day(today.date() + lookahead + dt.timedelta(days=1))
         items = await self._source.async_list(self._start, self._end)
+        # A service may give the same events in another order
+        items.sort(key=lambda item: (item.id, *map(str, item.content.values())))
+        self.changed = items != self._last_read
+        self._last_read = list(items)
         self._live = {}
         tags: dict[str, str] = {}
         # Of two events with the same tag the one that is remembered is ours, else the first

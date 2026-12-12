@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 from icalendar import Calendar as ICalendar
 from icalendar import Event as IEvent
 
+from .const import CHECK_INTERVAL_DAV
 from .sources import (
     SourceAuthError,
     SourceError,
@@ -80,6 +81,8 @@ def _fill(event: IEvent, content: Content) -> None:
 
 class DavCalendar:
     """One calendar of a CalDAV account, such as iCloud."""
+
+    check_interval = CHECK_INTERVAL_DAV
 
     def __init__(
         self,

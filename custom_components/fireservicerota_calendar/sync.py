@@ -150,6 +150,17 @@ class CalendarSync:
             async_at_started(self.hass, _sync_soon),
         ]
         if self.mirror is not None:
+
+            @callback
+            def _check(*_: Any) -> None:
+                if not self._lock.locked():
+                    self._entry.async_create_background_task(
+                        self.hass, self.async_sync(only_if_changed=True), f"{DOMAIN} check"
+                    )
+
+            self._unsubscribe.append(
+                async_track_time_interval(self.hass, _check, self.mirror.check_interval)
+            )
             # Show a change made in Home Assistant or BrandweerRooster as soon as it is read
             for coordinator in self._coordinators:
                 if coordinator.membership_id == self.membership_id:
@@ -172,13 +183,22 @@ class CalendarSync:
         async with self._lock:
             self._stopped = True
 
-    async def async_sync(self) -> None:
-        """Send new events, and undo the changes of events that are gone."""
+    async def async_sync(self, *, only_if_changed: bool = False) -> None:
+        """Send new events, and undo the changes of events that are gone.
+
+        With only_if_changed nothing more is done when a two-way calendar is as it was the
+        last time it was read: that needs no request to FireServiceRota.
+        """
         async with self._lock:
             if self._stopped:
                 return
+            save = False
             try:
-                changed = await self._async_sync()
+                wanted = await self._async_wanted_changes(now := dt_util.now())
+                if only_if_changed and self.mirror is not None and not self.mirror.changed:
+                    return
+                save = True
+                changed = await self._async_sync(now, wanted)
             except FireServiceRotaAuthenticationError as err:
                 self.last_error = str(err)
                 _LOGGER.warning("Sync stopped, sign in again: %s", err)
@@ -200,19 +220,18 @@ class CalendarSync:
                     )
                 return
             finally:
-                await self._store.async_save(self._data)
-                if self.mirror is not None:
-                    await self.mirror.async_save()
+                if save:
+                    await self._store.async_save(self._data)
+                    if self.mirror is not None:
+                        await self.mirror.async_save()
             self.last_sync = dt_util.utcnow()
             self.last_error = None
         if changed:
             for coordinator in self._coordinators:
                 await coordinator.async_request_refresh()
 
-    async def _async_sync(self) -> bool:
+    async def _async_sync(self, now: datetime, wanted: dict[str, AvailabilityChange]) -> bool:
         """One sync; True if something changed in FireServiceRota."""
-        now = dt_util.now()
-        wanted = await self._async_wanted_changes(now)
         sent = self._data["sent"]
         failed = self._data["failed"]
         changed = False

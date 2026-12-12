@@ -54,6 +54,8 @@ class TwoWayCalendar(EventSource, Protocol):
 
     calendar_id: str
     owner: str
+    # How often to look for changes; less often for services that may limit requests
+    check_interval: dt.timedelta
 
     async def async_list(self, start: dt.datetime, end: dt.datetime) -> list[CalendarItem]:
         """The events that overlap a period; a repeating event as its occurrences."""

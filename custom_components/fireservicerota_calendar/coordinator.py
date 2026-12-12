@@ -50,12 +50,13 @@ class ScheduleCoordinator(DataUpdateCoordinator[list[ScheduleInterval]]):
 
     async def _async_update_data(self) -> list[ScheduleInterval]:
         """Read the schedule."""
-        now = dt_util.now()
+        # Whole days, so the schedule is only different when something changed in it
+        today = dt_util.start_of_local_day()
         try:
             return await self.api.get_schedule(
                 self.membership_id,
-                dt_util.start_of_local_day(now),
-                now + timedelta(days=SCHEDULE_DAYS),
+                today,
+                dt_util.start_of_local_day(today.date() + timedelta(days=SCHEDULE_DAYS + 1)),
             )
         except FireServiceRotaAuthenticationError as err:
             raise ConfigEntryAuthFailed(
