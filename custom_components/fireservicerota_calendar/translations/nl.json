@@ -15,15 +15,50 @@
         }
       },
       "source": {
-        "title": "Synchroniseren vanuit je eigen agenda",
-        "description": "Waar staat de agenda waarvan de afspraken je beschikbaarheid wijzigen? Gebruik hiervoor een aparte agenda, bijvoorbeeld \"BWR wijzigingen\", niet je hoofdagenda: elke afspraak erin wijzigt je beschikbaarheid. Je kunt dit later wijzigen onder **Configureren**.",
+        "title": "Synchroniseren met je eigen agenda",
+        "description": "Welke agenda wil je gebruiken? Je beschikbaarheid komt erin te staan. Verplaats, wijzig of verwijder je daar iets, dan verandert je beschikbaarheid mee.\n\nDe keuzes met *alleen lezen* werken één kant op: afspraken die je toevoegt wijzigen je beschikbaarheid, maar je beschikbaarheid komt niet in die agenda te staan. Je kunt dit later wijzigen met **Opnieuw configureren**.",
         "menu_options": {
-          "google": "Google Agenda",
-          "outlook": "Outlook (Outlook.com, Microsoft 365)",
+          "google_account": "Google Agenda",
+          "outlook_account": "Outlook (Outlook.com, Microsoft 365)",
           "icloud": "iCloud (iPhone, iPad, Mac)",
           "caldav": "Andere CalDAV-dienst (Nextcloud, Fastmail en andere)",
-          "entity": "Een agenda die al in Home Assistant staat",
-          "none": "Niet synchroniseren, alleen mijn beschikbaarheid tonen"
+          "google": "Google-agendalink, alleen lezen",
+          "outlook": "Outlook-agendalink, alleen lezen",
+          "entity": "Een agenda die al in Home Assistant staat, alleen lezen",
+          "none": "Niet synchroniseren, alleen mijn beschikbaarheid in Home Assistant tonen"
+        }
+      },
+      "google_account": {
+        "title": "Inloggen met Google",
+        "description": "Google laat een app alleen in je agenda schrijven met een eigen OAuth-client. Die maak je één keer aan, gratis:\n\n1. Schakel de Google Calendar API in: {google_api_url}. Maak een project aan als Google daarom vraagt.\n2. Stel het toestemmingsscherm van de app in: {google_consent_url}. Kies bij Google Workspace de doelgroep **Intern**. Kies bij een persoonlijk account **Extern** en daarna **App publiceren**: anders beëindigt Google de aanmelding na 7 dagen.\n3. Maak een client: {google_clients_url}. Kies het type **Webapplicatie** en voeg dit toe onder **Geautoriseerde omleidings-URI's**: `{redirect_uri}`\n4. Kopieer de client-ID en het clientgeheim naar de velden hieronder.\n\nDaarna vraagt Google je om in te loggen. Laat alle rechten aangevinkt.",
+        "data": {
+          "client_id": "Client-ID",
+          "client_secret": "Clientgeheim"
+        },
+        "data_description": {
+          "client_id": "Eindigt op .apps.googleusercontent.com.",
+          "client_secret": "Log je opnieuw in, laat dit dan leeg om het huidige te houden."
+        }
+      },
+      "outlook_account": {
+        "title": "Inloggen met Microsoft",
+        "description": "Microsoft laat een app alleen in je agenda schrijven met een eigen app-registratie. Die maak je één keer aan, gratis:\n\n1. Open de app-registraties: {entra_apps_url} en kies **Nieuwe registratie**. Met een persoonlijk Outlook.com-account heb je eerst een gratis Azure-account nodig.\n2. Geef een naam op, zoals \"Home Assistant\". Kies onder **Ondersteunde accounttypen** accounts in elke organisatiemap **en persoonlijke Microsoft-accounts**.\n3. Kies onder **Omleidings-URI** voor **Web** en vul `{redirect_uri}` in. Kies **Registreren**.\n4. Kopieer de **Toepassings-id (client-id)** naar het veld hieronder.\n5. Open **Certificaten en geheimen**, kies **Nieuw clientgeheim** en kopieer de **Waarde** (niet de geheim-id) naar het veld hieronder. Een geheim verloopt na de periode die je kiest, hoogstens 24 maanden; maak dan een nieuw en log opnieuw in.\n\nDaarna vraagt Microsoft je om in te loggen. Bij Microsoft 365 moet je beheerder de app misschien goedkeuren.",
+        "data": {
+          "client_id": "Toepassings-id (client-id)",
+          "client_secret": "Clientgeheim (waarde)"
+        },
+        "data_description": {
+          "client_secret": "Log je opnieuw in, laat dit dan leeg om het huidige te houden."
+        }
+      },
+      "oauth": {
+        "title": "Inloggen"
+      },
+      "account_calendar": {
+        "title": "Kies de agenda",
+        "description": "Je beschikbaarheid komt in deze agenda te staan, zonder herinneringen en zonder dat je als bezet wordt getoond. Je eigen afspraken worden nooit gewijzigd of verwijderd.",
+        "data": {
+          "account_calendar": "Agenda"
         }
       },
       "google": {
@@ -42,7 +77,7 @@
       },
       "icloud": {
         "title": "iCloud",
-        "description": "Home Assistant leest je iCloud-agenda's met een app-specifiek wachtwoord, nooit met je eigen wachtwoord.\n\n1. Ga naar {apple_account_url}, dan **Inloggen en beveiliging → App-specifieke wachtwoorden**, en maak er een aan, bijvoorbeeld \"Home Assistant\".\n2. Vul hieronder je Apple Account en dat wachtwoord in.\n\nDaarna kies je de agenda.",
+        "description": "Home Assistant gebruikt je iCloud-agenda's met een app-specifiek wachtwoord, nooit met je eigen wachtwoord.\n\n1. Ga naar {apple_account_url}, dan **Inloggen en beveiliging → App-specifieke wachtwoorden**, en maak er een aan, bijvoorbeeld \"Home Assistant\".\n2. Vul hieronder je Apple Account en dat wachtwoord in.\n\nDaarna kies je de agenda.",
         "data": {
           "caldav_username": "Apple Account (e-mailadres)",
           "caldav_password": "App-specifiek wachtwoord"
@@ -59,7 +94,7 @@
       },
       "caldav_calendar": {
         "title": "Kies de agenda",
-        "description": "Kies de agenda om vanuit te synchroniseren. Elke afspraak erin wijzigt je beschikbaarheid.",
+        "description": "Je beschikbaarheid komt in de agenda die je kiest. Je eigen afspraken daarin worden nooit gewijzigd of verwijderd.",
         "data": {
           "caldav_calendar": "Agenda"
         }
@@ -75,15 +110,18 @@
         "title": "Instellingen",
         "description": "Titels van afspraken: \"Niet beschikbaar\" of \"Unavailable\" maakt je niet beschikbaar, \"Beschikbaar\" of \"Available\" beschikbaar. De naam van een beschikbaarheidscode, zoals \"Vakantie\", zet die code. De beschrijving van een afspraak wordt het commentaar.",
         "data": {
+          "both_ways": "Mijn beschikbaarheid in deze agenda zetten",
           "membership": "Post",
           "lookahead_days": "Dagen vooruit",
-          "default_availability": "Afspraken zonder een van die woorden in de titel maken je",
+          "default_availability": "Andere afspraken",
           "ignore_schedule_warnings": "Ook wijzigingen opslaan waardoor de post onderbezet raakt"
         },
         "data_description": {
+          "both_ways": "Je beschikbaarheid wordt afspraken in de agenda; wijzig je ze daar, dan verandert je beschikbaarheid mee. Uit: alleen afspraken die je zelf toevoegt worden gelezen.",
           "membership": "De post waarvan de afspraken je beschikbaarheid wijzigen.",
           "lookahead_days": "Afspraken verder vooruit worden gesynchroniseerd zodra ze binnen dit aantal dagen vallen.",
-          "ignore_schedule_warnings": "Uit: BrandweerRooster weigert zo'n wijziging en je krijgt een melding."
+          "ignore_schedule_warnings": "Uit: BrandweerRooster weigert zo'n wijziging en je krijgt een melding.",
+          "default_availability": "Afspraken waarvan de titel niet zegt of je beschikbaar bent, zoals \"Tandarts\"."
         }
       },
       "reauth_confirm": {
@@ -103,97 +141,41 @@
       "no_calendars": "Dit account heeft geen agenda's.",
       "google_not_ical": "Dit is een webpagina van Google Agenda, geen agendalink. Kopieer het **Geheim adres in iCal-indeling**: dat eindigt op /basic.ics.",
       "google_public_link": "Dit is het openbare adres, dat alleen werkt voor een openbare agenda. Gebruik het **Geheim adres in iCal-indeling** eronder: dat eindigt op /private-…/basic.ics. De agenda hoeft niet openbaar.",
-      "google_link_refused": "Google gaf geen agenda op deze link. Kopieer het **Geheim adres in iCal-indeling** opnieuw: het eindigt op /private-…/basic.ics, en is nieuw na een reset. Bij een Google Workspace-account ontbreekt de optie als de beheerder extern delen beperkt tot alleen beschikbaarheid (vrij/bezet)."
+      "google_link_refused": "Google gaf geen agenda op deze link. Kopieer het **Geheim adres in iCal-indeling** opnieuw: het eindigt op /private-…/basic.ics, en is nieuw na een reset. Bij een Google Workspace-account ontbreekt de optie als de beheerder extern delen beperkt tot alleen beschikbaarheid (vrij/bezet).",
+      "secret_missing": "Vul het clientgeheim in dat bij deze client-ID hoort.",
+      "oauth_cancelled": "Je kwam terug zonder in te loggen. Probeer het opnieuw.",
+      "oauth_failed": "De aanmelding werd geweigerd. Controleer de client-ID, het clientgeheim en de omleidings-URI.",
+      "oauth_permissions": "Home Assistant heeft alle agendarechten nodig waar het om vraagt. Log opnieuw in en laat ze aangevinkt.",
+      "api_disabled": "De Google Calendar API staat niet aan in je Google Cloud-project. Doe stap 1, wacht een minuut en probeer het opnieuw.",
+      "calendars_unreadable": "Je bent ingelogd, maar je agenda's konden niet worden gelezen. Probeer het later opnieuw."
     },
     "abort": {
       "already_configured": "Dit account is al ingesteld.",
-      "reauth_successful": "Opnieuw ingelogd."
+      "reauth_successful": "Opnieuw ingelogd.",
+      "reconfigure_successful": "De agenda is gewijzigd.",
+      "not_loaded": "De integratie draait niet. Los eerst het probleem daarmee op."
     }
   },
   "options": {
     "step": {
-      "source": {
-        "title": "Synchroniseren vanuit je eigen agenda",
-        "description": "Waar staat de agenda waarvan de afspraken je beschikbaarheid wijzigen? Gebruik hiervoor een aparte agenda, bijvoorbeeld \"BWR wijzigingen\", niet je hoofdagenda: elke afspraak erin wijzigt je beschikbaarheid. Je kunt dit later wijzigen onder **Configureren**.",
-        "menu_options": {
-          "keep": "Huidige agenda houden, instellingen wijzigen",
-          "google": "Google Agenda",
-          "outlook": "Outlook (Outlook.com, Microsoft 365)",
-          "icloud": "iCloud (iPhone, iPad, Mac)",
-          "caldav": "Andere CalDAV-dienst (Nextcloud, Fastmail en andere)",
-          "entity": "Een agenda die al in Home Assistant staat",
-          "none": "Niet synchroniseren, alleen mijn beschikbaarheid tonen"
-        }
-      },
-      "google": {
-        "title": "Google Agenda",
-        "description": "1. Open de instellingen van Google Agenda: {google_settings_url}\n2. Klik onder **Instellingen voor mijn agenda's** op de agenda om vanuit te synchroniseren.\n3. Kopieer onder **Agenda integreren** het **Geheim adres in iCal-indeling**.\n4. Plak het hieronder.\n\nHoud deze link geheim: iedereen die hem heeft, kan de agenda lezen.\n\nBij een Google Workspace-account is het geheime adres er alleen als de beheerder toestaat dat alle details van afspraken buiten de organisatie gedeeld worden (Beheerdersconsole → Apps → Google Workspace → Agenda → Instellingen voor delen).",
-        "data": {
-          "ics_url": "Geheim adres in iCal-indeling"
-        }
-      },
-      "outlook": {
-        "title": "Outlook",
-        "description": "1. Open Outlook op het web (Outlook.com of Microsoft 365), dan **Instellingen → Agenda → Gedeelde agenda's**.\n2. Kies onder **Een agenda publiceren** de agenda en **Kan alle details weergeven**, en dan **Publiceren**.\n3. Kopieer de **ICS**-link en plak hem hieronder.\n\nOutlook werkt een gepubliceerde agenda met vertraging bij, soms van uren. Houd de link geheim: iedereen die hem heeft, kan de agenda lezen.",
-        "data": {
-          "ics_url": "ICS-link"
-        }
-      },
-      "icloud": {
-        "title": "iCloud",
-        "description": "Home Assistant leest je iCloud-agenda's met een app-specifiek wachtwoord, nooit met je eigen wachtwoord.\n\n1. Ga naar {apple_account_url}, dan **Inloggen en beveiliging → App-specifieke wachtwoorden**, en maak er een aan, bijvoorbeeld \"Home Assistant\".\n2. Vul hieronder je Apple Account en dat wachtwoord in.\n\nDaarna kies je de agenda.",
-        "data": {
-          "caldav_username": "Apple Account (e-mailadres)",
-          "caldav_password": "App-specifiek wachtwoord"
-        }
-      },
-      "caldav": {
-        "title": "Andere CalDAV-dienst",
-        "description": "Voor Nextcloud, Fastmail en andere diensten met CalDAV. Vul het CalDAV-adres in dat je dienst voor je account geeft, en je gebruikersnaam en wachtwoord. Sommige diensten willen hier een app-wachtwoord.",
-        "data": {
-          "caldav_url": "CalDAV-adres",
-          "caldav_username": "Gebruikersnaam",
-          "caldav_password": "Wachtwoord"
-        }
-      },
-      "caldav_calendar": {
-        "title": "Kies de agenda",
-        "description": "Kies de agenda om vanuit te synchroniseren. Elke afspraak erin wijzigt je beschikbaarheid.",
-        "data": {
-          "caldav_calendar": "Agenda"
-        }
-      },
-      "entity": {
-        "title": "Een agenda in Home Assistant",
-        "description": "Agenda's die Home Assistant nu heeft: {calendars}",
-        "data": {
-          "source_calendar": "Agenda"
-        }
-      },
-      "settings": {
+      "init": {
         "title": "Instellingen",
-        "description": "Titels van afspraken: \"Niet beschikbaar\" of \"Unavailable\" maakt je niet beschikbaar, \"Beschikbaar\" of \"Available\" beschikbaar. De naam van een beschikbaarheidscode, zoals \"Vakantie\", zet die code. De beschrijving van een afspraak wordt het commentaar.",
+        "description": "Wil je een andere agenda gebruiken, kies dan **Opnieuw configureren** in het menu van de integratie.\n\nTitels van afspraken: \"Niet beschikbaar\" of \"Unavailable\" maakt je niet beschikbaar, \"Beschikbaar\" of \"Available\" beschikbaar. De naam van een beschikbaarheidscode, zoals \"Vakantie\", zet die code. De beschrijving van een afspraak wordt het commentaar.",
         "data": {
+          "both_ways": "Mijn beschikbaarheid in deze agenda zetten",
           "membership": "Post",
           "lookahead_days": "Dagen vooruit",
-          "default_availability": "Afspraken zonder een van die woorden in de titel maken je",
+          "default_availability": "Andere afspraken",
           "ignore_schedule_warnings": "Ook wijzigingen opslaan waardoor de post onderbezet raakt"
         },
         "data_description": {
+          "both_ways": "Je beschikbaarheid wordt afspraken in de agenda; wijzig je ze daar, dan verandert je beschikbaarheid mee. Uit: alleen afspraken die je zelf toevoegt worden gelezen.",
           "membership": "De post waarvan de afspraken je beschikbaarheid wijzigen.",
           "lookahead_days": "Afspraken verder vooruit worden gesynchroniseerd zodra ze binnen dit aantal dagen vallen.",
-          "ignore_schedule_warnings": "Uit: BrandweerRooster weigert zo'n wijziging en je krijgt een melding."
+          "ignore_schedule_warnings": "Uit: BrandweerRooster weigert zo'n wijziging en je krijgt een melding.",
+          "default_availability": "Afspraken waarvan de titel niet zegt of je beschikbaar bent, zoals \"Tandarts\"."
         }
       }
-    },
-    "error": {
-      "link_refused": "De dienst gaf geen agenda op deze link. Kopieer de link opnieuw: hij is misschien onvolledig, vernieuwd of niet meer gepubliceerd.",
-      "cannot_read": "Kan de agenda niet lezen. Controleer de link of het adres en probeer het opnieuw.",
-      "caldav_auth": "De gebruikersnaam of het wachtwoord werd geweigerd. Gebruik voor iCloud een app-specifiek wachtwoord.",
-      "no_calendars": "Dit account heeft geen agenda's.",
-      "google_not_ical": "Dit is een webpagina van Google Agenda, geen agendalink. Kopieer het **Geheim adres in iCal-indeling**: dat eindigt op /basic.ics.",
-      "google_public_link": "Dit is het openbare adres, dat alleen werkt voor een openbare agenda. Gebruik het **Geheim adres in iCal-indeling** eronder: dat eindigt op /private-…/basic.ics. De agenda hoeft niet openbaar.",
-      "google_link_refused": "Google gaf geen agenda op deze link. Kopieer het **Geheim adres in iCal-indeling** opnieuw: het eindigt op /private-…/basic.ics, en is nieuw na een reset. Bij een Google Workspace-account ontbreekt de optie als de beheerder extern delen beperkt tot alleen beschikbaarheid (vrij/bezet)."
     },
     "abort": {
       "not_loaded": "De integratie draait niet. Los eerst het probleem daarmee op."
@@ -202,8 +184,9 @@
   "selector": {
     "default_availability": {
       "options": {
-        "unavailable": "Niet beschikbaar",
-        "available": "Beschikbaar"
+        "ignore": "Negeren",
+        "unavailable": "Maken mij niet beschikbaar",
+        "available": "Maken mij beschikbaar"
       }
     }
   },
@@ -239,11 +222,11 @@
     "not_an_exception": {
       "message": "Deze afspraak hoort niet bij deze agenda: vernieuw de agenda en probeer het opnieuw."
     },
-    "recurring_not_deletable": {
-      "message": "Dit is je vaste rooster, dat hier niet verwijderd kan worden. Wil je dan niet beschikbaar zijn: wijzig de afspraak en geef hem de titel \"Niet beschikbaar\", of voeg een nieuwe afspraak met die titel toe."
-    },
     "standby_duty_not_changeable": {
       "message": "Een kazernedienst kan hier niet gewijzigd worden: regel een dienstruil in BrandweerRooster."
+    },
+    "recurring_too_long": {
+      "message": "Dit blok van je vaste rooster duurt langer dan een dag en wordt daarom niet in één keer verwijderd. Voeg een afspraak met de titel \"Niet beschikbaar\" toe voor de periode dat je niet beschikbaar bent."
     }
   }
 }

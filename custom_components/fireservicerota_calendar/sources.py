@@ -26,22 +26,6 @@ from ical.calendar import Calendar
 from ical.calendar_stream import IcsCalendarStream
 from ical.exceptions import CalendarParseError
 
-from .const import (
-    CONF_CALDAV_CALENDAR,
-    CONF_CALDAV_PASSWORD,
-    CONF_CALDAV_URL,
-    CONF_CALDAV_USERNAME,
-    CONF_ICS_URL,
-    CONF_SOURCE_CALENDAR,
-    CONF_SOURCE_TYPE,
-    ICLOUD_CALDAV_URL,
-    SOURCE_CALDAV,
-    SOURCE_ENTITY,
-    SOURCE_GOOGLE,
-    SOURCE_ICLOUD,
-    SOURCE_OUTLOOK,
-)
-
 _LOGGER = logging.getLogger(__name__)
 
 TIMEOUT = aiohttp.ClientTimeout(total=30)
@@ -74,7 +58,7 @@ class EventSource(Protocol):
         """The events that overlap a period."""
 
 
-def _events_in(calendar: Calendar, start: dt.datetime, end: dt.datetime) -> list[SourceEvent]:
+def events_in(calendar: Calendar, start: dt.datetime, end: dt.datetime) -> list[SourceEvent]:
     """The events and occurrences of repeating events that overlap a period."""
     timeline = calendar.timeline_tz(dt_util.get_default_time_zone())
     return [
@@ -88,7 +72,7 @@ def _events_in(calendar: Calendar, start: dt.datetime, end: dt.datetime) -> list
     ]
 
 
-def _parse(ics: str) -> Calendar:
+def parse_calendar(ics: str) -> Calendar:
     try:
         return IcsCalendarStream.calendar_from_ics(ics)
     except CalendarParseError as err:
@@ -147,12 +131,12 @@ class IcsSource:
         except (TimeoutError, aiohttp.ClientError) as err:
             raise SourceError(f"Could not download the calendar: {type(err).__name__}") from err
         # Parsing a large calendar takes a while: not in the event loop
-        return await self.hass.async_add_executor_job(_parse, text)
+        return await self.hass.async_add_executor_job(parse_calendar, text)
 
     async def async_get_events(self, start: dt.datetime, end: dt.datetime) -> list[SourceEvent]:
         """The events that overlap a period."""
         calendar = await self.async_fetch()
-        return await self.hass.async_add_executor_job(_events_in, calendar, start, end)
+        return await self.hass.async_add_executor_job(events_in, calendar, start, end)
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,14 +147,14 @@ class CalDavCalendar:
     name: str
 
 
-def _client(url: str, username: str, password: str) -> DAVClient:
+def dav_client(url: str, username: str, password: str) -> DAVClient:
     return DAVClient(url=url, username=username, password=password, timeout=30)
 
 
 def list_caldav_calendars(url: str, username: str, password: str) -> list[CalDavCalendar]:
     """The calendars of a CalDAV account. Runs in the executor."""
     try:
-        with _client(url, username, password) as client:
+        with dav_client(url, username, password) as client:
             calendars = client.principal().calendars()
             return [
                 CalDavCalendar(url=str(calendar.url), name=calendar.name or str(calendar.url))
@@ -180,46 +164,6 @@ def list_caldav_calendars(url: str, username: str, password: str) -> list[CalDav
         raise SourceAuthError("The user name or password was refused") from err
     except (DAVError, OSError, ValueError) as err:
         raise SourceError(f"Could not read the calendars: {err}") from err
-
-
-class CalDavSource:
-    """One calendar of a CalDAV account, such as iCloud."""
-
-    def __init__(
-        self,
-        hass: HomeAssistant,
-        url: str,
-        username: str,
-        password: str,
-        calendar_url: str,
-        name: str,
-    ) -> None:
-        """Read the calendar at calendar_url of the account at url."""
-        self.hass = hass
-        self.name = name
-        self._url = url
-        self._username = username
-        self._password = password
-        self._calendar_url = calendar_url
-
-    def _get_events(self, start: dt.datetime, end: dt.datetime) -> list[SourceEvent]:
-        try:
-            with _client(self._url, self._username, self._password) as client:
-                calendar = client.calendar(url=self._calendar_url)
-                objects = calendar.search(start=start, end=end, event=True)
-                data = [obj.data for obj in objects]
-        except AuthorizationError as err:
-            raise SourceAuthError("The user name or password was refused") from err
-        except (DAVError, OSError, ValueError) as err:
-            raise SourceError(f"Could not read the calendar: {err}") from err
-        events: list[SourceEvent] = []
-        for ics in data:
-            events.extend(_events_in(_parse(ics), start, end))
-        return events
-
-    async def async_get_events(self, start: dt.datetime, end: dt.datetime) -> list[SourceEvent]:
-        """The events that overlap a period."""
-        return await self.hass.async_add_executor_job(self._get_events, start, end)
 
 
 class EntitySource:
@@ -260,25 +204,3 @@ def _parse_time(value: str) -> dt.date | dt.datetime:
     if len(value) == 10:
         return dt.date.fromisoformat(value)
     return dt.datetime.fromisoformat(value)
-
-
-def source_from_options(hass: HomeAssistant, options: dict[str, Any]) -> EventSource | None:
-    """The source the options describe, or None when nothing is synced."""
-    kind = options.get(CONF_SOURCE_TYPE)
-    if kind is None and options.get(CONF_SOURCE_CALENDAR):
-        # Set up before there was a choice of sources
-        kind = SOURCE_ENTITY
-    if kind in (SOURCE_GOOGLE, SOURCE_OUTLOOK):
-        return IcsSource(hass, options[CONF_ICS_URL], kind.capitalize())
-    if kind in (SOURCE_ICLOUD, SOURCE_CALDAV):
-        return CalDavSource(
-            hass,
-            options.get(CONF_CALDAV_URL) or ICLOUD_CALDAV_URL,
-            options[CONF_CALDAV_USERNAME],
-            options[CONF_CALDAV_PASSWORD],
-            options[CONF_CALDAV_CALENDAR],
-            "iCloud" if kind == SOURCE_ICLOUD else "CalDAV",
-        )
-    if kind == SOURCE_ENTITY and options.get(CONF_SOURCE_CALENDAR):
-        return EntitySource(hass, options[CONF_SOURCE_CALENDAR])
-    return None

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, call
 
 import pytest
 from aiofireservicerota import (
     FireServiceRotaAuthenticationError,
     FireServiceRotaConnectionError,
     FireServiceRotaScheduleWarningError,
+    IntervalKind,
+    ScheduleInterval,
 )
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_TOKEN, STATE_ON
@@ -341,19 +343,81 @@ async def test_edit_recurring_event_adds_a_change(
     )
 
 
-async def test_delete_recurring_event_explains(
+def _unavailable(start, end):
+    return call(
+        7,
+        start,
+        end,
+        False,
+        comments=None,
+        availability_code_id=None,
+        ignore_schedule_warnings=False,
+    )
+
+
+async def test_delete_recurring_event_makes_unavailable(
     hass: HomeAssistant,
     loaded_entry: MockConfigEntry,
     mock_api: MagicMock,
     hass_ws_client: WebSocketGenerator,
 ) -> None:
-    """The recurring schedule can't be deleted; the error says what to do instead."""
+    """Deleting a recurring block makes the user unavailable for what is left of it."""
     result = await _ws(
         hass, hass_ws_client, {"type": "calendar/event/delete", "uid": RECURRING_UID}
     )
-    assert not result["success"]
-    assert "Niet beschikbaar" in result["error"]["message"]
+    assert result["success"]
+    # It is 10:00: the part of the block before that is over
+    assert mock_api.set_availability.call_args_list == [_unavailable(at(12, 10), at(12, 14))]
     mock_api.clear_availability.assert_not_called()
+
+
+async def test_shorten_recurring_event(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    mock_api: MagicMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Shortening a recurring block makes the user unavailable for the dropped parts."""
+    result = await _ws(
+        hass,
+        hass_ws_client,
+        {
+            "type": "calendar/event/update",
+            "uid": "recurring/2026-12-14T12:00:00+01:00/2026-12-14T18:00:00+01:00",
+            "event": {
+                "summary": "Beschikbaar",
+                "dtstart": "2026-12-14T14:00:00+01:00",
+                "dtend": "2026-12-14T16:00:00+01:00",
+            },
+        },
+    )
+    assert result["success"]
+    sent = mock_api.set_availability.call_args_list
+    assert sent[0].args == (7, at(14, 14), at(14, 16), True)
+    assert sent[1:] == [
+        _unavailable(at(14, 12), at(14, 14)),
+        _unavailable(at(14, 16), at(14, 18)),
+    ]
+
+
+async def test_delete_long_recurring_block_refused(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    mock_api: MagicMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Always being available is one long event: deleting it must not wipe weeks."""
+    result = await _ws(
+        hass,
+        hass_ws_client,
+        {
+            "type": "calendar/event/delete",
+            "uid": "recurring/2026-12-14T00:00:00+01:00/2026-12-28T00:00:00+01:00",
+        },
+    )
+    assert not result["success"]
+    assert "longer than a day" in result["error"]["message"]
+    mock_api.set_availability.assert_not_called()
 
 
 @pytest.mark.parametrize("message_type", ["calendar/event/delete", "calendar/event/update"])
@@ -398,3 +462,42 @@ async def test_delete_with_old_uid(
     mock_api.clear_availability.assert_called_once_with(
         7, at(12, 14), at(12, 18), ignore_schedule_warnings=False
     )
+
+
+async def test_extended_recurring_block_is_one_event(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    mock_api: MagicMock,
+    hass_ws_client: WebSocketGenerator,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    """A change that extends the recurring schedule is shown and deleted with it."""
+    mock_api.get_schedule.side_effect = None
+    mock_api.get_schedule.return_value = [
+        ScheduleInterval(at(14, 12), at(14, 18), True, IntervalKind.RECURRING),
+        ScheduleInterval(at(14, 18), at(14, 19), True, IntervalKind.EXCEPTION),
+        # Not the same availability, and standby duty: events of their own
+        ScheduleInterval(at(14, 19), at(14, 20), False, IntervalKind.EXCEPTION),
+        ScheduleInterval(at(14, 20), at(14, 22), True, IntervalKind.STANDBY_DUTY),
+        ScheduleInterval(at(14, 22), at(14, 23), True, IntervalKind.RECURRING),
+    ]
+    client = await hass_client()
+    response = await client.get(
+        f"/api/calendars/{ENTITY_ID}",
+        params={"start": "2026-12-14T00:00:00+01:00", "end": "2026-12-15T00:00:00+01:00"},
+    )
+    events = await response.json()
+    assert [
+        (e["summary"], e["start"]["dateTime"][11:16], e["end"]["dateTime"][11:16]) for e in events
+    ] == [
+        ("Available", "12:00", "19:00"),
+        ("Unavailable", "19:00", "20:00"),
+        ("Standby duty", "20:00", "22:00"),
+        ("Available", "22:00", "23:00"),
+    ]
+
+    result = await _ws(
+        hass, hass_ws_client, {"type": "calendar/event/delete", "uid": events[0]["uid"]}
+    )
+    assert result["success"]
+    assert mock_api.set_availability.call_args_list == [_unavailable(at(14, 12), at(14, 19))]

@@ -62,10 +62,12 @@ async def _sign_in(hass: HomeAssistant) -> FlowResult:
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "source"
     assert result["menu_options"] == [
-        "google",
-        "outlook",
+        "google_account",
+        "outlook_account",
         "icloud",
         "caldav",
+        "google",
+        "outlook",
         "entity",
         "none",
     ]
@@ -76,10 +78,12 @@ async def _choose(hass: HomeAssistant, result: FlowResult, step: str) -> FlowRes
     return await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": step})
 
 
-async def _finish(hass: HomeAssistant, result: FlowResult) -> dict[str, Any]:
+async def _finish(hass: HomeAssistant, result: FlowResult, **extra: Any) -> dict[str, Any]:
     """Fill in the settings; the created entry."""
     assert result["step_id"] == "settings"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], SETTINGS)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**SETTINGS, **extra}
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Brandweer@Example.com"
     # Tokens are stored, not the password
@@ -150,7 +154,7 @@ async def test_icloud(hass: HomeAssistant, mock_api: MagicMock, mock_caldav: Mag
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_CALDAV_CALENDAR: "https://caldav.icloud.com/1/calendars/bwr/"}
     )
-    result = await _finish(hass, result)
+    result = await _finish(hass, result, both_ways=False)
 
     assert result["options"] == {
         CONF_SOURCE_TYPE: "icloud",
@@ -159,6 +163,7 @@ async def test_icloud(hass: HomeAssistant, mock_api: MagicMock, mock_caldav: Mag
         CONF_CALDAV_PASSWORD: "abcd-efgh-ijkl-mnop",
         CONF_CALDAV_CALENDAR: "https://caldav.icloud.com/1/calendars/bwr/",
         **SETTINGS,
+        "both_ways": False,
     }
 
 
@@ -286,7 +291,7 @@ async def test_options_keep_calendar(
     mock_api: MagicMock,
     aioclient_mock: AiohttpClientMocker,
 ) -> None:
-    """Under Configure the calendar can be kept while the settings change."""
+    """Configure changes the settings and keeps the calendar."""
     aioclient_mock.get(ICS_URL, text=ICS)
     hass.config_entries.async_update_entry(
         config_entry,
@@ -296,12 +301,7 @@ async def test_options_keep_calendar(
     await hass.async_block_till_done()
 
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
-    assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"][0] == "keep"
-
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "keep"}
-    )
+    assert result["step_id"] == "init"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {**SETTINGS, CONF_LOOKAHEAD_DAYS: 30}
     )
@@ -314,18 +314,32 @@ async def test_options_keep_calendar(
     }
 
 
-async def test_options_own_calendar_refused(
+async def test_reconfigure_own_calendar_refused(
     hass: HomeAssistant, loaded_entry: MockConfigEntry, mock_api: MagicMock
 ) -> None:
     """The integration's own calendar can't be the source."""
-    result = await hass.config_entries.options.async_init(loaded_entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"next_step_id": "entity"}
-    )
+    result = await loaded_entry.start_reconfigure_flow(hass)
+    result = await _choose(hass, result, "entity")
     with pytest.raises(InvalidData):
-        await hass.config_entries.options.async_configure(
+        await hass.config_entries.flow.async_configure(
             result["flow_id"], {CONF_SOURCE_CALENDAR: "calendar.kazerne_noord_availability"}
         )
+
+
+async def test_reconfigure_to_another_calendar(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """Reconfigure replaces the calendar and reloads."""
+    hass.states.async_set("calendar.personal", "off")
+    result = await _choose(hass, await loaded_entry.start_reconfigure_flow(hass), "entity")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_SOURCE_CALENDAR: "calendar.personal"}
+    )
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], SETTINGS)
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert loaded_entry.options[CONF_SOURCE_CALENDAR] == "calendar.personal"
+    assert loaded_entry.runtime_data.sync.source.name == "calendar.personal"
 
 
 GOOGLE = "https://calendar.google.com/calendar/ical/c_abc%40group.calendar.google.com"
@@ -375,3 +389,25 @@ async def test_google_public_link_of_public_calendar(
         result["flow_id"], {CONF_ICS_URL: f"{GOOGLE}/public/basic.ics"}
     )
     assert result["step_id"] == "settings"
+
+
+async def test_icloud_password_again(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, mock_caldav: MagicMock
+) -> None:
+    """A refused app-specific password can be replaced; the calendar is kept."""
+    options = {
+        CONF_SOURCE_TYPE: "icloud",
+        CONF_CALDAV_USERNAME: "me@icloud.com",
+        CONF_CALDAV_PASSWORD: "old",
+        CONF_CALDAV_CALENDAR: "https://caldav.icloud.com/1/calendars/bwr/",
+        **SETTINGS,
+    }
+    hass.config_entries.async_update_entry(loaded_entry, options=options)
+    result = await loaded_entry.start_reauth_flow(hass, data={"reauth_calendar": "icloud"})
+    assert result["step_id"] == "icloud"
+    mock_caldav.calendar.return_value.search.return_value = []
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_CALDAV_USERNAME: "me@icloud.com", CONF_CALDAV_PASSWORD: "new"}
+    )
+    assert result["reason"] == "reauth_successful"
+    assert loaded_entry.options == {**options, CONF_CALDAV_PASSWORD: "new"}

@@ -15,15 +15,50 @@
         }
       },
       "source": {
-        "title": "Sync from your own calendar",
-        "description": "Where is the calendar whose events change your availability? Use a separate calendar for this, for example \"BWR changes\", not your main one: every event in it changes your availability. You can change this later under **Configure**.",
+        "title": "Sync with your own calendar",
+        "description": "Which calendar do you want to use? Your availability is put in it. Move, change or delete it there and your availability changes too.\n\nThe choices marked *read only* work one way: events you add change your availability, but your availability is not shown in that calendar. You can change this later with **Reconfigure**.",
         "menu_options": {
-          "google": "Google Calendar",
-          "outlook": "Outlook (Outlook.com, Microsoft 365)",
+          "google_account": "Google Calendar",
+          "outlook_account": "Outlook (Outlook.com, Microsoft 365)",
           "icloud": "iCloud (iPhone, iPad, Mac)",
           "caldav": "Other CalDAV service (Nextcloud, Fastmail and others)",
-          "entity": "A calendar already in Home Assistant",
-          "none": "Don't sync, only show my availability"
+          "google": "Google Calendar link, read only",
+          "outlook": "Outlook calendar link, read only",
+          "entity": "A calendar already in Home Assistant, read only",
+          "none": "Don't sync, only show my availability in Home Assistant"
+        }
+      },
+      "google_account": {
+        "title": "Sign in with Google",
+        "description": "Google only lets an app write to your calendar with an OAuth client of your own. You create it once, for free:\n\n1. Enable the Google Calendar API: {google_api_url}. Create a project if Google asks for one.\n2. Set up the app's consent screen: {google_consent_url}. On Google Workspace choose audience **Internal**. With a personal account choose **External**, and then **Publish app**: otherwise Google ends the sign-in after 7 days.\n3. Create a client: {google_clients_url}. Choose type **Web application** and add this under **Authorized redirect URIs**: `{redirect_uri}`\n4. Copy the client ID and the client secret to the fields below.\n\nNext, Google asks you to sign in. Leave all permissions ticked.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client secret"
+        },
+        "data_description": {
+          "client_id": "Ends in .apps.googleusercontent.com.",
+          "client_secret": "When signing in again, leave this empty to keep the current one."
+        }
+      },
+      "outlook_account": {
+        "title": "Sign in with Microsoft",
+        "description": "Microsoft only lets an app write to your calendar with an app registration of your own. You create it once, for free:\n\n1. Open the app registrations: {entra_apps_url} and choose **New registration**. With a personal Outlook.com account you first need a free Azure account.\n2. Give it a name, such as \"Home Assistant\". Under **Supported account types** choose accounts in any organizational directory **and personal Microsoft accounts**.\n3. Under **Redirect URI** choose **Web** and enter `{redirect_uri}`. Choose **Register**.\n4. Copy the **Application (client) ID** to the field below.\n5. Open **Certificates & secrets**, choose **New client secret**, and copy its **Value** (not the Secret ID) to the field below. A secret expires after the period you choose, at most 24 months; then make a new one and sign in again.\n\nNext, Microsoft asks you to sign in. On Microsoft 365 your admin may have to approve the app.",
+        "data": {
+          "client_id": "Application (client) ID",
+          "client_secret": "Client secret (value)"
+        },
+        "data_description": {
+          "client_secret": "When signing in again, leave this empty to keep the current one."
+        }
+      },
+      "oauth": {
+        "title": "Sign in"
+      },
+      "account_calendar": {
+        "title": "Choose the calendar",
+        "description": "Your availability is added to this calendar, without reminders and without marking you as busy. Your own events in it are never changed or deleted.",
+        "data": {
+          "account_calendar": "Calendar"
         }
       },
       "google": {
@@ -42,7 +77,7 @@
       },
       "icloud": {
         "title": "iCloud",
-        "description": "Home Assistant reads your iCloud calendars with an app-specific password, never your own password.\n\n1. Go to {apple_account_url}, then **Sign-In and Security → App-Specific Passwords**, and create one, for example \"Home Assistant\".\n2. Enter your Apple Account and that password below.\n\nNext you choose the calendar.",
+        "description": "Home Assistant uses your iCloud calendars with an app-specific password, never your own password.\n\n1. Go to {apple_account_url}, then **Sign-In and Security → App-Specific Passwords**, and create one, for example \"Home Assistant\".\n2. Enter your Apple Account and that password below.\n\nNext you choose the calendar.",
         "data": {
           "caldav_username": "Apple Account (email address)",
           "caldav_password": "App-specific password"
@@ -59,7 +94,7 @@
       },
       "caldav_calendar": {
         "title": "Choose the calendar",
-        "description": "Choose the calendar to sync from. Every event in it changes your availability.",
+        "description": "Your availability is put in the calendar you choose. Your own events in it are never changed or deleted.",
         "data": {
           "caldav_calendar": "Calendar"
         }
@@ -75,15 +110,18 @@
         "title": "Settings",
         "description": "Event titles: \"Niet beschikbaar\" or \"Unavailable\" make you unavailable, \"Beschikbaar\" or \"Available\" available. The name of an availability code, such as \"Vakantie\", sets that code. The description of an event becomes the comment.",
         "data": {
+          "both_ways": "Put my availability in this calendar",
           "membership": "Station",
           "lookahead_days": "Days ahead",
-          "default_availability": "Events with neither word in the title make you",
+          "default_availability": "Other events",
           "ignore_schedule_warnings": "Save changes that leave the station short"
         },
         "data_description": {
+          "both_ways": "Your availability becomes events in the calendar, and changing them there changes your availability. When off, only events you add yourself are read.",
           "membership": "The station whose availability the events change.",
           "lookahead_days": "Events further ahead are synced when they come within this many days.",
-          "ignore_schedule_warnings": "When off, FireServiceRota refuses such a change and you get a notification."
+          "ignore_schedule_warnings": "When off, FireServiceRota refuses such a change and you get a notification.",
+          "default_availability": "Events whose title doesn't say whether you are available, such as \"Dentist\"."
         }
       },
       "reauth_confirm": {
@@ -103,97 +141,41 @@
       "no_calendars": "This account has no calendars.",
       "google_not_ical": "This is a Google Calendar web page, not a calendar link. Copy the **Secret address in iCal format**: it ends in /basic.ics.",
       "google_public_link": "This is the public address, which works only for a public calendar. Use the **Secret address in iCal format** below it instead: it ends in /private-…/basic.ics. No need to make the calendar public.",
-      "google_link_refused": "Google gave no calendar at this link. Copy the **Secret address in iCal format** again: it ends in /private-…/basic.ics, and is new after a reset. On a Google Workspace account the option is missing when the admin limits external sharing to free/busy information."
+      "google_link_refused": "Google gave no calendar at this link. Copy the **Secret address in iCal format** again: it ends in /private-…/basic.ics, and is new after a reset. On a Google Workspace account the option is missing when the admin limits external sharing to free/busy information.",
+      "secret_missing": "Enter the client secret that belongs to this client ID.",
+      "oauth_cancelled": "You were sent back without signing in. Try again.",
+      "oauth_failed": "The sign-in was refused. Check the client ID, the client secret and the redirect URI.",
+      "oauth_permissions": "Home Assistant needs all the calendar permissions it asks for. Sign in again and leave them ticked.",
+      "api_disabled": "The Google Calendar API is not enabled in your Google Cloud project. Do step 1, wait a minute and try again.",
+      "calendars_unreadable": "You are signed in, but your calendars could not be read. Try again later."
     },
     "abort": {
       "already_configured": "This account is already set up.",
-      "reauth_successful": "Signed in again."
+      "reauth_successful": "Signed in again.",
+      "reconfigure_successful": "The calendar was changed.",
+      "not_loaded": "The integration is not running. Fix the problem with it first."
     }
   },
   "options": {
     "step": {
-      "source": {
-        "title": "Sync from your own calendar",
-        "description": "Where is the calendar whose events change your availability? Use a separate calendar for this, for example \"BWR changes\", not your main one: every event in it changes your availability. You can change this later under **Configure**.",
-        "menu_options": {
-          "keep": "Keep the current calendar, change the settings",
-          "google": "Google Calendar",
-          "outlook": "Outlook (Outlook.com, Microsoft 365)",
-          "icloud": "iCloud (iPhone, iPad, Mac)",
-          "caldav": "Other CalDAV service (Nextcloud, Fastmail and others)",
-          "entity": "A calendar already in Home Assistant",
-          "none": "Don't sync, only show my availability"
-        }
-      },
-      "google": {
-        "title": "Google Calendar",
-        "description": "1. Open the Google Calendar settings: {google_settings_url}\n2. Under **Settings for my calendars**, click the calendar to sync from.\n3. Under **Integrate calendar**, copy the **Secret address in iCal format**.\n4. Paste it below.\n\nKeep this link secret: anyone who has it can read the calendar.\n\nOn a Google Workspace account, the secret address is only there when the admin allows sharing all event details outside the organisation (Admin console → Apps → Google Workspace → Calendar → Sharing settings).",
-        "data": {
-          "ics_url": "Secret address in iCal format"
-        }
-      },
-      "outlook": {
-        "title": "Outlook",
-        "description": "1. Open Outlook on the web (Outlook.com or Microsoft 365), then **Settings → Calendar → Shared calendars**.\n2. Under **Publish a calendar**, choose the calendar and **Can view all details**, then **Publish**.\n3. Copy the **ICS** link and paste it below.\n\nOutlook updates a published calendar with a delay, sometimes of hours. Keep the link secret: anyone who has it can read the calendar.",
-        "data": {
-          "ics_url": "ICS link"
-        }
-      },
-      "icloud": {
-        "title": "iCloud",
-        "description": "Home Assistant reads your iCloud calendars with an app-specific password, never your own password.\n\n1. Go to {apple_account_url}, then **Sign-In and Security → App-Specific Passwords**, and create one, for example \"Home Assistant\".\n2. Enter your Apple Account and that password below.\n\nNext you choose the calendar.",
-        "data": {
-          "caldav_username": "Apple Account (email address)",
-          "caldav_password": "App-specific password"
-        }
-      },
-      "caldav": {
-        "title": "Other CalDAV service",
-        "description": "For Nextcloud, Fastmail and other services that offer CalDAV. Enter the CalDAV address your service gives for your account, and your user name and password. Some services want an app password here.",
-        "data": {
-          "caldav_url": "CalDAV address",
-          "caldav_username": "User name",
-          "caldav_password": "Password"
-        }
-      },
-      "caldav_calendar": {
-        "title": "Choose the calendar",
-        "description": "Choose the calendar to sync from. Every event in it changes your availability.",
-        "data": {
-          "caldav_calendar": "Calendar"
-        }
-      },
-      "entity": {
-        "title": "A calendar in Home Assistant",
-        "description": "Calendars in Home Assistant now: {calendars}",
-        "data": {
-          "source_calendar": "Calendar"
-        }
-      },
-      "settings": {
+      "init": {
         "title": "Settings",
-        "description": "Event titles: \"Niet beschikbaar\" or \"Unavailable\" make you unavailable, \"Beschikbaar\" or \"Available\" available. The name of an availability code, such as \"Vakantie\", sets that code. The description of an event becomes the comment.",
+        "description": "To use another calendar, choose **Reconfigure** in the menu of the integration instead.\n\nEvent titles: \"Niet beschikbaar\" or \"Unavailable\" make you unavailable, \"Beschikbaar\" or \"Available\" available. The name of an availability code, such as \"Vakantie\", sets that code. The description of an event becomes the comment.",
         "data": {
+          "both_ways": "Put my availability in this calendar",
           "membership": "Station",
           "lookahead_days": "Days ahead",
-          "default_availability": "Events with neither word in the title make you",
+          "default_availability": "Other events",
           "ignore_schedule_warnings": "Save changes that leave the station short"
         },
         "data_description": {
+          "both_ways": "Your availability becomes events in the calendar, and changing them there changes your availability. When off, only events you add yourself are read.",
           "membership": "The station whose availability the events change.",
           "lookahead_days": "Events further ahead are synced when they come within this many days.",
-          "ignore_schedule_warnings": "When off, FireServiceRota refuses such a change and you get a notification."
+          "ignore_schedule_warnings": "When off, FireServiceRota refuses such a change and you get a notification.",
+          "default_availability": "Events whose title doesn't say whether you are available, such as \"Dentist\"."
         }
       }
-    },
-    "error": {
-      "link_refused": "The service gave no calendar at this link. Copy the link again: it may be incomplete, reset or no longer published.",
-      "cannot_read": "Could not read the calendar. Check the link or address and try again.",
-      "caldav_auth": "The user name or password was refused. For iCloud, use an app-specific password.",
-      "no_calendars": "This account has no calendars.",
-      "google_not_ical": "This is a Google Calendar web page, not a calendar link. Copy the **Secret address in iCal format**: it ends in /basic.ics.",
-      "google_public_link": "This is the public address, which works only for a public calendar. Use the **Secret address in iCal format** below it instead: it ends in /private-…/basic.ics. No need to make the calendar public.",
-      "google_link_refused": "Google gave no calendar at this link. Copy the **Secret address in iCal format** again: it ends in /private-…/basic.ics, and is new after a reset. On a Google Workspace account the option is missing when the admin limits external sharing to free/busy information."
     },
     "abort": {
       "not_loaded": "The integration is not running. Fix the problem with it first."
@@ -202,8 +184,9 @@
   "selector": {
     "default_availability": {
       "options": {
-        "unavailable": "Unavailable",
-        "available": "Available"
+        "ignore": "Ignore them",
+        "unavailable": "Make me unavailable",
+        "available": "Make me available"
       }
     }
   },
@@ -239,11 +222,11 @@
     "not_an_exception": {
       "message": "This event isn't one of this calendar's: refresh the calendar and try again."
     },
-    "recurring_not_deletable": {
-      "message": "This is your recurring schedule, which can't be deleted here. To be unavailable then, edit the event and give it the title \"Niet beschikbaar\", or add a new event with that title."
-    },
     "standby_duty_not_changeable": {
       "message": "Standby duty can't be changed here: arrange a duty exchange in BrandweerRooster."
+    },
+    "recurring_too_long": {
+      "message": "This block of your recurring schedule is longer than a day, so it is not removed in one go. Add an event with the title \"Niet beschikbaar\" for the period you are unavailable."
     }
   }
 }

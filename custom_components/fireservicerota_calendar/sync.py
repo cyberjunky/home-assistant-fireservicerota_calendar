@@ -4,14 +4,15 @@ Every few minutes the events of the source calendar (Google or Outlook through a
 calendar link, iCloud through CalDAV, or a calendar entity) are read. Each event is an
 availability change. The sync remembers
 which changes it made, so it can tell new events from ones it already sent, and undo the
-change of an event that was moved or deleted.
+change of an event that was moved or deleted. When it goes both ways the availability
+is also put in the calendar; see mirror.py.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, TypedDict
 
@@ -29,9 +30,10 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, SYNC_INTERVAL
-from .mapping import AvailabilityChange, event_to_change, to_datetime
-from .sources import EntitySource, EventSource, SourceError
+from .const import CONF_SOURCE_TYPE, DOMAIN, SYNC_INTERVAL
+from .mapping import AvailabilityChange, event_to_change, names_availability, to_datetime
+from .mirror import Mirror
+from .sources import EntitySource, EventSource, SourceAuthError, SourceError
 
 if TYPE_CHECKING:
     from . import FireServiceRotaCalendarConfigEntry, Settings
@@ -40,6 +42,9 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 STORAGE_VERSION = 1
+
+# Tells the reauth flow that the sign-in to the calendar stopped working, and which kind
+REAUTH_CALENDAR = "reauth_calendar"
 
 
 class SentChange(TypedDict):
@@ -94,11 +99,13 @@ class CalendarSync:
         lookahead_days: int,
         settings: Settings,
         coordinators: Iterable[ScheduleCoordinator],
+        mirror: Mirror | None = None,
     ) -> None:
         """Set up the sync; async_start starts it."""
         self.hass = hass
         self.source = source
         self._source = source
+        self.mirror = mirror
         self.membership_id = membership_id
         self.last_sync: datetime | None = None
         self.last_error: str | None = None
@@ -111,6 +118,7 @@ class CalendarSync:
         self._store = _store(hass, entry.entry_id)
         self._data: StoreData = {"sent": {}, "failed": {}}
         self._lock = asyncio.Lock()
+        self._stopped = False
         self._unsubscribe: list[CALLBACK_TYPE] = []
 
     @property
@@ -141,6 +149,13 @@ class CalendarSync:
             # A calendar entity may belong to an integration that is still starting
             async_at_started(self.hass, _sync_soon),
         ]
+        if self.mirror is not None:
+            # Show a change made in Home Assistant or BrandweerRooster as soon as it is read
+            for coordinator in self._coordinators:
+                if coordinator.membership_id == self.membership_id:
+                    self._unsubscribe.append(
+                        coordinator.async_add_listener(_schedule_listener(coordinator, _sync_soon))
+                    )
         if isinstance(self._source, EntitySource):
             self._unsubscribe.append(
                 async_track_state_change_event(self.hass, self._source.entity_id, _source_changed)
@@ -151,9 +166,17 @@ class CalendarSync:
         while self._unsubscribe:
             self._unsubscribe.pop()()
 
+    async def async_quit(self) -> None:
+        """Stop syncing, and wait for a sync that is going on."""
+        await self.async_stop()
+        async with self._lock:
+            self._stopped = True
+
     async def async_sync(self) -> None:
         """Send new events, and undo the changes of events that are gone."""
         async with self._lock:
+            if self._stopped:
+                return
             try:
                 changed = await self._async_sync()
             except FireServiceRotaAuthenticationError as err:
@@ -171,9 +194,15 @@ class CalendarSync:
                 if str(err) != self.last_error:
                     _LOGGER.warning("Could not read %s: %s", self._source.name, err)
                 self.last_error = str(err)
+                if self.mirror is not None and isinstance(err, SourceAuthError):
+                    self._entry.async_start_reauth(
+                        self.hass, data={REAUTH_CALENDAR: self._entry.options[CONF_SOURCE_TYPE]}
+                    )
                 return
             finally:
                 await self._store.async_save(self._data)
+                if self.mirror is not None:
+                    await self.mirror.async_save()
             self.last_sync = dt_util.utcnow()
             self.last_error = None
         if changed:
@@ -247,15 +276,29 @@ class CalendarSync:
             _LOGGER.debug("Sent %s", _describe(change))
 
         self._update_notification()
+
+        if self.mirror is not None:
+            changed |= await self.mirror.async_apply_edits(now)
+            await self.mirror.async_write(
+                now, [change for key, change in wanted.items() if key in sent]
+            )
         return changed
 
     async def _async_wanted_changes(self, now: datetime) -> dict[str, AvailabilityChange]:
         """The changes the events of the source calendar ask for, by key."""
         wanted: dict[str, AvailabilityChange] = {}
-        for event in await self._source.async_get_events(now, now + self._lookahead):
+        if self.mirror is not None:
+            events = await self.mirror.async_read(now, self._lookahead)
+        else:
+            events = await self._source.async_get_events(now, now + self._lookahead)
+        for event in events:
             start = to_datetime(event.start)
             end = to_datetime(event.end)
             if end <= now or end <= start:
+                continue
+            if self._settings.ignore_other_events and not names_availability(
+                event.summary, self._codes
+            ):
                 continue
             change = event_to_change(
                 start,
@@ -282,6 +325,22 @@ class CalendarSync:
             title="FireServiceRota Calendar",
             notification_id=self._notification_id,
         )
+
+
+def _schedule_listener(
+    coordinator: ScheduleCoordinator, sync_soon: Callable[[], None]
+) -> CALLBACK_TYPE:
+    """A listener that syncs when the schedule is different, not on every read of it."""
+    last = coordinator.data
+
+    @callback
+    def _listener() -> None:
+        nonlocal last
+        if coordinator.data != last:
+            last = coordinator.data
+            sync_soon()
+
+    return _listener
 
 
 def _describe(change: AvailabilityChange) -> str:

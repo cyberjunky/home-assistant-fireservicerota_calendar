@@ -12,15 +12,16 @@
 
 > **Unofficial.** An independent project, not affiliated with, endorsed by or sponsored by FireServiceRota or BrandweerRooster.
 
-Change your availability in [BrandweerRooster](https://www.brandweerrooster.nl) or [FireServiceRota](https://www.fireservicerota.co.uk) from the calendar you already use: iCloud, Google or Outlook.
+See and change your availability in [BrandweerRooster](https://www.brandweerrooster.nl) or [FireServiceRota](https://www.fireservicerota.co.uk) from the calendar you already use.
 
-BrandweerRooster's calendar subscription is read-only. You can see your schedule on your phone, but to change it you have to open the BrandweerRooster app or website. With this integration you add an event such as **"Niet beschikbaar"** on Saturday 14:00–18:00 to a calendar of your own. Home Assistant reads it and makes you unavailable for that period. When you move or delete the event, the change is undone.
+It works both ways with **Google Calendar, Outlook, iCloud** and other CalDAV calendars. Your availability is in your own calendar, on your phone too. Move, change or delete it there, or add an event such as **"Niet beschikbaar"** on Saturday 14:00–18:00, and BrandweerRooster changes with it. A change in BrandweerRooster shows up in your calendar.
 
 ## Features
 
 - **Your availability as a calendar in Home Assistant:** one calendar per station, with the periods you are available, unavailable and on standby duty (kazernedienst). It works with the calendar dashboard card, automations and voice assistants.
 - **Change it from Home Assistant:** add, move or delete periods in the calendar, or use the `calendar.create_event` action in an automation.
-- **Sync from your own calendar:** events in a Google, Outlook or iCloud calendar change your availability. The integration connects to them itself, so you need no other integration and no Google Cloud or Azure setup.
+- **Both ways with your own calendar:** your availability as events in the Google, Outlook, iCloud or CalDAV calendar you choose, your main one if you like. Your own events in it are never changed or deleted.
+- **No other integration needed:** it connects to your calendar service itself.
 - **Safe for the station:** by default, a change that would leave the station short of people is refused, and you get a notification. You can turn this off.
 - **Availability codes:** put the name of a code in the title, such as "Vakantie", and the code is set.
 - **Signs in once:** your password is used to get a token and is not stored.
@@ -28,13 +29,10 @@ BrandweerRooster's calendar subscription is read-only. You can see your schedule
 ## How it works
 
 ```
-Your phone / laptop ──sync──► iCloud / Google / Outlook ◄──reads── Home Assistant ──► BrandweerRooster
-     (as usual)                  (stores the calendar)              (every 5 minutes)
+Your phone / laptop ◄──► Google / Outlook / iCloud ◄──► Home Assistant ◄──► BrandweerRooster
 ```
 
-Your phone and Home Assistant never talk to each other directly. Both talk to your calendar service: the integration reads Google, Outlook and iCloud itself. Home Assistant only makes outgoing connections, so you **don't** need to open ports, set up a proxy or a certificate, or expose Home Assistant to the internet.
-
-You keep the BrandweerRooster calendar subscription you already have, to see the result. It's best to use a separate calendar for the changes, for example "BWR Beschikbaarheid", and not your main calendar: every event in it changes your availability.
+Your phone and Home Assistant never talk to each other directly. Both talk to your calendar service. Home Assistant only makes outgoing connections, so you **don't** need to open ports or expose Home Assistant to the internet. It syncs every 5 minutes.
 
 ## Installation
 
@@ -54,47 +52,60 @@ Copy `custom_components/fireservicerota_calendar` to the `custom_components` fol
 3. Choose where your calendar is: **Google**, **Outlook**, **iCloud**, another **CalDAV** service, a calendar **already in Home Assistant**, or **don't sync**. Each choice shows what to do, step by step; the details are below.
 4. Choose the station and the settings.
 
-You get a calendar for each station you belong to, named after the station in BrandweerRooster, such as `calendar.kazerne_noord_availability`. To change the calendar or the settings later: **Settings → Devices & services → FireServiceRota Calendar → Configure**.
+You get a calendar for each station you belong to, named after the station in BrandweerRooster, such as `calendar.kazerne_noord_availability`. Under **Settings → Devices & services → FireServiceRota Calendar**, **⋮ → Reconfigure** changes the calendar, and **Configure** changes the settings.
 
 ## Your calendar
 
-First create a separate calendar for the changes, for example "BWR Beschikbaarheid", in the calendar app you use. Every event in it changes your availability, so don't use your main calendar.
+### What you can do in your calendar
+
+| In your calendar | In BrandweerRooster |
+|---|---|
+| Move or resize an availability event | Your availability moves with it. You become unavailable for a part you drop from your recurring schedule. |
+| Change its title to "Niet beschikbaar" or the name of a code | You are unavailable for that period, or the code is set. |
+| Delete an event from your recurring schedule | You are unavailable for that period. |
+| Delete a change, such as "Niet beschikbaar" | The change is removed and your recurring schedule applies again. |
+| Add an event "Beschikbaar" or "Niet beschikbaar" | You are (un)available for that period. |
+
+A change BrandweerRooster refuses, and a change to standby duty, is put back in your calendar and you get a notification. If you delete all the availability events at once, they are put back too, and your availability doesn't change. The events don't remind you and don't mark you as busy. When you choose another calendar or remove the integration, the coming events are taken out again.
+
+Your main calendar is fine: with **Other events** on **Ignore them**, the default for these calendars, your normal appointments change nothing.
+
+### Set up your calendar
 
 <details>
-<summary><b>Google Calendar (Android, web)</b></summary>
+<summary><b>Google Calendar</b></summary>
 
-Google gives every calendar a private link in iCal format, which the integration reads.
+Google lets an app write to your calendar only with an OAuth client of your own. You create it once; it is free.
 
-1. Open the [Google Calendar settings](https://calendar.google.com/calendar/r/settings).
-2. Under **Settings for my calendars**, click the calendar.
-3. Under **Integrate calendar**, copy the **Secret address in iCal format**.
-4. Paste it in the setup.
-
-Keep this link secret: anyone who has it can read the calendar. If it leaks, use **Reset** next to it in Google and enter the new link under Configure.
-
-Use the **secret** address, which ends in `/private-…/basic.ics`, not the public address above it, which ends in `/public/basic.ics`. The calendar doesn't need to be public.
-
-**Google Workspace** (a work or organisation account): the secret address is missing when the admin limits sharing outside the organisation to free/busy information. The admin can change this in the [Admin console](https://admin.google.com) under **Apps → Google Workspace → Calendar → Sharing settings**: set the external sharing option, for secondary calendars and if needed for primary calendars, to at least **Share all information, but outsiders cannot change calendars**. It can take up to a day before the secret address appears. Or use a personal Google account.
+1. [Enable the Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com). Create a project if Google asks for one.
+2. Set up the [consent screen](https://console.cloud.google.com/auth/overview):
+   - **Google Workspace:** choose audience **Internal**.
+   - **Personal account:** choose **External**, then **Publish app**. Without publishing, Google ends the sign-in after 7 days. Google warns that the app is not verified; that is your own app, so choose **Advanced** and continue.
+3. [Create a client](https://console.cloud.google.com/auth/clients) of type **Web application**. Under **Authorized redirect URIs** add the address the setup shows, normally `https://my.home-assistant.io/redirect/oauth`.
+4. Enter the client ID and the client secret in the setup, and sign in. Leave all permissions ticked.
+5. Choose the calendar.
 
 </details>
 
 <details>
 <summary><b>Outlook (Outlook.com, Microsoft 365)</b></summary>
 
-Outlook can publish a calendar as an ICS link, which the integration reads.
+Microsoft lets an app write to your calendar only with an app registration of your own. You create it once; it is free.
 
-1. Open Outlook on the web, then **Settings → Calendar → Shared calendars**.
-2. Under **Publish a calendar**, choose the calendar and **Can view all details**, then **Publish**.
-3. Copy the **ICS** link and paste it in the setup.
+1. Open the [app registrations](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade) and choose **New registration**. With a personal Outlook.com account you first need a free Azure account.
+2. Under **Supported account types** choose accounts in any organizational directory **and personal Microsoft accounts**.
+3. Under **Redirect URI** choose **Web** and enter the address the setup shows, normally `https://my.home-assistant.io/redirect/oauth`.
+4. Copy the **Application (client) ID**. Under **Certificates & secrets** make a **New client secret** and copy its **Value**.
+5. Enter both in the setup, sign in, and choose the calendar. On Microsoft 365 your admin may have to approve the app.
 
-Outlook updates a published calendar with a delay, sometimes of hours. Keep the link secret: anyone who has it can read the calendar.
+The secret expires after at most 24 months. Home Assistant then asks you to sign in again, with a new one.
 
 </details>
 
 <details>
 <summary><b>iCloud (iPhone, iPad, Mac)</b></summary>
 
-The integration reads your iCloud calendars with CalDAV, using an app-specific password, never your own password.
+The integration uses your iCloud calendars with CalDAV, using an app-specific password, never your own password.
 
 1. Go to [account.apple.com](https://account.apple.com), then **Sign-In and Security → App-Specific Passwords**, and create one, for example "Home Assistant".
 2. Enter your Apple Account and that password in the setup.
@@ -109,6 +120,41 @@ Enter the CalDAV address your service gives for your account, with your user nam
 
 </details>
 
+### Read only
+
+These work one way: events you add change your availability, but your availability is not shown in the calendar. It's best to create a separate calendar for the changes, for example "BWR Beschikbaarheid", or to set **Other events** to **Ignore them**. Otherwise every event in the calendar changes your availability.
+
+<details>
+<summary><b>Google Calendar link</b></summary>
+
+Without signing in to Google: your events change your availability, but your availability is not shown in your calendar. Google gives every calendar a private link in iCal format, which the integration reads.
+
+1. Open the [Google Calendar settings](https://calendar.google.com/calendar/r/settings).
+2. Under **Settings for my calendars**, click the calendar.
+3. Under **Integrate calendar**, copy the **Secret address in iCal format**.
+4. Paste it in the setup.
+
+Keep this link secret: anyone who has it can read the calendar. If it leaks, use **Reset** next to it in Google and enter the new link under Reconfigure.
+
+Use the **secret** address, which ends in `/private-…/basic.ics`, not the public address above it, which ends in `/public/basic.ics`. The calendar doesn't need to be public.
+
+**Google Workspace** (a work or organisation account): the secret address is missing when the admin limits sharing outside the organisation to free/busy information. The admin can change this in the [Admin console](https://admin.google.com) under **Apps → Google Workspace → Calendar → Sharing settings**: set the external sharing option, for secondary calendars and if needed for primary calendars, to at least **Share all information, but outsiders cannot change calendars**. It can take up to a day before the secret address appears. Or use a personal Google account.
+
+</details>
+
+<details>
+<summary><b>Outlook calendar link</b></summary>
+
+Without signing in to Microsoft. Outlook can publish a calendar as an ICS link, which the integration reads.
+
+1. Open Outlook on the web, then **Settings → Calendar → Shared calendars**.
+2. Under **Publish a calendar**, choose the calendar and **Can view all details**, then **Publish**.
+3. Copy the **ICS** link and paste it in the setup.
+
+Outlook updates a published calendar with a delay, sometimes of hours. Keep the link secret: anyone who has it can read the calendar.
+
+</details>
+
 <details>
 <summary><b>A calendar already in Home Assistant</b></summary>
 
@@ -120,9 +166,10 @@ Any calendar entity works, for example one from the CalDAV, Google Calendar, Rem
 
 | Setting | What it does |
 |---|---|
+| Put my availability in this calendar | For iCloud and CalDAV: on for both ways, off to only read your events. Off if you set it up before version 0.3.0. |
 | Station | The station whose availability the events change, if you belong to more than one. |
 | Days ahead | How far ahead events are synced (default 60). Events further ahead are synced when they come closer. |
-| Events with neither word in the title make you | Unavailable (default) or available: what an event like "Tandarts" means. |
+| Other events | What an event like "Tandarts" means, whose title doesn't say whether you are available: ignore it (default for Google, Outlook, iCloud and CalDAV), make you unavailable (default for the read-only choices) or make you available. |
 | Save changes that leave the station short | Off by default: BrandweerRooster then refuses such a change and you get a notification. |
 
 ### Event titles
@@ -132,11 +179,13 @@ Any calendar entity works, for example one from the CalDAV, Google Calendar, Rem
 | `Niet beschikbaar`, `Unavailable` | Unavailable |
 | `Beschikbaar`, `Available` | Available |
 | The name of an availability code, such as `Vakantie` | That code. Available or unavailable as the code says, unless the title also says it. |
-| Anything else, such as `Tandarts` | The default from the options |
+| Anything else, such as `Tandarts` | What you chose for **Other events** |
 
 The event's description becomes the comment in BrandweerRooster. Without a description, a title such as "Tandarts" is used as the comment. All-day events cover whole days. A repeating event is synced as separate periods.
 
 ### What happens when
+
+For events you add yourself:
 
 - **New event:** you are made (un)available for its period, within about 5 minutes. When the event has already started, only the remaining part is sent.
 - **Moved or changed event:** the old period is cleared and the new one is sent.
@@ -145,10 +194,11 @@ The event's description becomes the comment in BrandweerRooster. Without a descr
 
 ## Limitations
 
-- **Delay:** the sync reads your calendar every 5 minutes; Outlook can take longer to update a published calendar. Your phone then has to refresh the BrandweerRooster subscription. This is meant for planning ahead, not for "I'm leaving now".
+- **Delay:** the sync reads your calendar every 5 minutes; Outlook can take longer to update a published calendar. This is meant for planning ahead, not for "I'm leaving now".
 - **Standby duty** (kazernedienst) can't be changed: that goes through a duty exchange in BrandweerRooster.
 - **Clearing is by period:** deleting an event clears *every* change in that period, including one you made in the BrandweerRooster app. Changes from other events that overlap are sent again.
-- **Changes in the BrandweerRooster calendar in Home Assistant:** only periods you set yourself can be moved or deleted, not the recurring schedule. Repeating events can't be added there.
+- **Changes in the BrandweerRooster calendar in Home Assistant:** your recurring schedule itself never changes. Deleting one of its blocks makes you unavailable for that period, and shortening or moving a block makes you unavailable for the part you dropped. A block longer than a day is not removed in one go: add a "Niet beschikbaar" event instead. Repeating events can't be added there.
+- **Both ways:** your availability is in your calendar for the number of days ahead you chose. Events you move beyond that disappear from your calendar until they come closer, but the change is made.
 - When you switch off the sync, the changes it made stay in BrandweerRooster.
 
 ## Diagnostics

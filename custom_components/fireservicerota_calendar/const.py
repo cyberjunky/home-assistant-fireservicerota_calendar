@@ -14,19 +14,29 @@ URL_LIST: Final = {
 }
 DEFAULT_URL: Final = "www.brandweerrooster.nl"
 
+# The sign-in to Google or Microsoft, in the entry's data under its source type
+CONF_CLIENT_ID: Final = "client_id"
+CONF_CLIENT_SECRET: Final = "client_secret"
+CONF_OAUTH_TOKEN: Final = "token"
+
 CONF_SOURCE_TYPE: Final = "source_type"
 CONF_SOURCE_CALENDAR: Final = "source_calendar"
+CONF_ACCOUNT_CALENDAR: Final = "account_calendar"
 CONF_ICS_URL: Final = "ics_url"
 CONF_CALDAV_URL: Final = "caldav_url"
 CONF_CALDAV_USERNAME: Final = "caldav_username"
 CONF_CALDAV_PASSWORD: Final = "caldav_password"
 CONF_CALDAV_CALENDAR: Final = "caldav_calendar"
+CONF_BOTH_WAYS: Final = "both_ways"
 CONF_MEMBERSHIP: Final = "membership"
 CONF_LOOKAHEAD_DAYS: Final = "lookahead_days"
 CONF_DEFAULT_AVAILABILITY: Final = "default_availability"
 CONF_IGNORE_WARNINGS: Final = "ignore_schedule_warnings"
 
 # Where the sync reads events from
+SOURCE_GOOGLE_ACCOUNT: Final = "google_account"
+SOURCE_OUTLOOK_ACCOUNT: Final = "outlook_account"
+# Calendar links, which can only be read
 SOURCE_GOOGLE: Final = "google"
 SOURCE_OUTLOOK: Final = "outlook"
 SOURCE_ICLOUD: Final = "icloud"
@@ -38,6 +48,8 @@ ICLOUD_CALDAV_URL: Final = "https://caldav.icloud.com"
 
 AVAILABLE: Final = "available"
 UNAVAILABLE: Final = "unavailable"
+# Events that don't say anything about availability change nothing
+IGNORE: Final = "ignore"
 
 DEFAULT_LOOKAHEAD_DAYS: Final = 60
 DEFAULT_DEFAULT_AVAILABILITY: Final = UNAVAILABLE

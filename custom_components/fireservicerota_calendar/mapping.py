@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from aiofireservicerota import AvailabilityCode, IntervalKind, ScheduleInterval
 from homeassistant.components.calendar import CalendarEvent
@@ -84,6 +84,15 @@ def find_code(title: str, codes: list[AvailabilityCode]) -> AvailabilityCode | N
     return None
 
 
+def names_availability(title: str, codes: list[AvailabilityCode]) -> bool:
+    """Whether a title says if the user is available, in words or with a code."""
+    text = title.casefold()
+    if any(word in text for word in (*UNAVAILABLE_WORDS, *AVAILABLE_WORDS)):
+        return True
+    code = find_code(title, codes)
+    return code is not None and code.available_for_crewing is not None
+
+
 def event_to_change(
     start: dt.datetime,
     end: dt.datetime,
@@ -136,6 +145,28 @@ def is_shown(interval: ScheduleInterval) -> bool:
     scheduled, so they are left out.
     """
     return interval.available or interval.kind is not IntervalKind.RECURRING
+
+
+def shown_intervals(intervals: list[ScheduleInterval]) -> list[ScheduleInterval]:
+    """The intervals to show as events, with a change joined to the schedule it extends.
+
+    FireServiceRota keeps only the part of a change that differs from the recurring
+    schedule: making 12:00-18:00 an hour longer gives a change of 18:00-19:00 next to it.
+    Together they are one event, which is edited like a block of the recurring schedule.
+    """
+    shown: list[ScheduleInterval] = []
+    for interval in filter(is_shown, intervals):
+        last = shown[-1] if shown else None
+        if (
+            last is not None
+            and IntervalKind.STANDBY_DUTY not in (last.kind, interval.kind)
+            and replace(last, kind=interval.kind).continues_with(interval)
+        ):
+            kind = last.kind if last.kind is interval.kind else IntervalKind.RECURRING
+            shown[-1] = replace(last, end=interval.end, kind=kind)
+        else:
+            shown.append(interval)
+    return shown
 
 
 @dataclass(frozen=True, slots=True)

@@ -19,6 +19,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .calendars import is_both_ways, open_calendar, open_two_way
 from .const import (
     AVAILABLE,
     CONF_DEFAULT_AVAILABILITY,
@@ -29,9 +30,10 @@ from .const import (
     DEFAULT_IGNORE_WARNINGS,
     DEFAULT_LOOKAHEAD_DAYS,
     DOMAIN,
+    IGNORE,
 )
 from .coordinator import ScheduleCoordinator
-from .sources import source_from_options
+from .mirror import Mirror, async_remove_mirror
 from .sync import CalendarSync, async_remove_store
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,6 +56,7 @@ class Settings:
     """How changes are made, from the options."""
 
     default_available: bool
+    ignore_other_events: bool
     ignore_schedule_warnings: bool
 
 
@@ -108,11 +111,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: FireServiceRotaCalendarC
     settings = Settings(
         default_available=options.get(CONF_DEFAULT_AVAILABILITY, DEFAULT_DEFAULT_AVAILABILITY)
         == AVAILABLE,
+        ignore_other_events=options.get(CONF_DEFAULT_AVAILABILITY) == IGNORE,
         ignore_schedule_warnings=options.get(CONF_IGNORE_WARNINGS, DEFAULT_IGNORE_WARNINGS),
     )
 
     sync = None
-    source = source_from_options(hass, dict(options))
+    source = open_calendar(hass, entry)
+    mirror = None
     if source is not None and stations:
         membership_id = int(options.get(CONF_MEMBERSHIP, stations[0].membership_id))
         if membership_id not in coordinators:
@@ -120,6 +125,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: FireServiceRotaCalendarC
                 "Membership %s is gone; syncing to %s instead", membership_id, stations[0].name
             )
             membership_id = stations[0].membership_id
+        if is_both_ways(options) and (two_way := open_two_way(hass, entry)) is not None:
+            source = two_way
+            mirror = Mirror(hass, entry, api, codes, two_way, membership_id, settings)
         sync = CalendarSync(
             hass,
             entry,
@@ -130,6 +138,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: FireServiceRotaCalendarC
             lookahead_days=int(options.get(CONF_LOOKAHEAD_DAYS, DEFAULT_LOOKAHEAD_DAYS)),
             settings=settings,
             coordinators=list(coordinators.values()),
+            mirror=mirror,
+        )
+    if mirror is None:
+        # Both ways was switched off: take the availability out of the calendar again
+        entry.async_create_background_task(
+            hass, async_remove_mirror(hass, entry), f"{DOMAIN} remove mirror"
         )
 
     entry.runtime_data = FireServiceRotaCalendarData(
@@ -173,5 +187,6 @@ async def async_unload_entry(
 async def async_remove_entry(
     hass: HomeAssistant, entry: FireServiceRotaCalendarConfigEntry
 ) -> None:
-    """Delete what the sync remembers."""
+    """Delete what the sync remembers, and the events it made."""
+    await async_remove_mirror(hass, entry)
     await async_remove_store(hass, entry)

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Coroutine
 from typing import Any
 
 from aiofireservicerota import (
     FireServiceRotaAuthenticationError,
     FireServiceRotaError,
     FireServiceRotaScheduleWarningError,
-    IntervalKind,
 )
 from homeassistant.components.calendar import (
     EVENT_DESCRIPTION,
@@ -32,12 +32,14 @@ from homeassistant.util import dt as dt_util
 from . import FireServiceRotaCalendarConfigEntry, FireServiceRotaCalendarData, Station
 from .const import DOMAIN, URL_LIST
 from .coordinator import ScheduleCoordinator
+from .editor import AvailabilityEditor
 from .mapping import (
+    AvailabilityChange,
     EventId,
     event_to_change,
     interval_to_event,
-    is_shown,
     parse_uid,
+    shown_intervals,
     to_datetime,
 )
 
@@ -80,6 +82,7 @@ class AvailabilityCalendar(CoordinatorEntity[ScheduleCoordinator], CalendarEntit
         super().__init__(coordinator)
         self._data = data
         self._membership_id = station.membership_id
+        self._editor = AvailabilityEditor(data.api, station.membership_id, data.settings)
         self._attr_unique_id = f"{station.membership_id}_availability"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, str(station.membership_id))},
@@ -97,8 +100,8 @@ class AvailabilityCalendar(CoordinatorEntity[ScheduleCoordinator], CalendarEntit
     def event(self) -> CalendarEvent | None:
         """The current or next event."""
         now = dt_util.now()
-        for interval in self.coordinator.data or []:
-            if interval.end > now and is_shown(interval):
+        for interval in shown_intervals(self.coordinator.data or []):
+            if interval.end > now:
                 return interval_to_event(interval, self._codes, self.hass.config.language)
         return None
 
@@ -112,14 +115,12 @@ class AvailabilityCalendar(CoordinatorEntity[ScheduleCoordinator], CalendarEntit
             raise self._error(err, "read_failed") from err
         return [
             interval_to_event(interval, self._codes, hass.config.language)
-            for interval in intervals
-            if is_shown(interval)
+            for interval in shown_intervals(intervals)
         ]
 
     async def async_create_event(self, **kwargs: Any) -> None:
         """Make the user available or unavailable, as the title says."""
-        await self._async_set(kwargs)
-        await self.coordinator.async_request_refresh()
+        await self._async_edit(self._editor.async_set(self._change(kwargs)))
 
     async def async_delete_event(
         self,
@@ -127,14 +128,8 @@ class AvailabilityCalendar(CoordinatorEntity[ScheduleCoordinator], CalendarEntit
         recurrence_id: str | None = None,
         recurrence_range: str | None = None,
     ) -> None:
-        """Remove a change: the recurring schedule applies again."""
-        event_id = self._event_id(uid)
-        if event_id.kind is IntervalKind.RECURRING:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="recurring_not_deletable"
-            )
-        await self._async_clear(event_id)
-        await self.coordinator.async_request_refresh()
+        """Remove a change, or be unavailable during a block of the recurring schedule."""
+        await self._async_edit(self._editor.async_delete(self._event_id(uid)))
 
     async def async_update_event(
         self,
@@ -143,37 +138,34 @@ class AvailabilityCalendar(CoordinatorEntity[ScheduleCoordinator], CalendarEntit
         recurrence_id: str | None = None,
         recurrence_range: str | None = None,
     ) -> None:
-        """Change availability for the event's new period.
-
-        A change of your own is replaced: its old period is cleared first. The recurring
-        schedule stays as it is; the edited event becomes a change on top of it.
-        """
+        """Change availability for the event's new period."""
         event_id = self._event_id(uid)
-        if event_id.kind is IntervalKind.EXCEPTION:
-            await self._async_clear(event_id)
+        await self._async_edit(self._editor.async_update(event_id, self._change(event)))
+
+    async def _async_edit(self, edit: Coroutine[Any, Any, None]) -> None:
+        """Make a change, and read the schedule again: part of it may have been saved."""
         try:
-            await self._async_set(event)
+            await edit
+        except FireServiceRotaError as err:
+            raise self._error(err, "write_failed") from err
         finally:
             await self.coordinator.async_request_refresh()
 
     def _event_id(self, uid: str) -> EventId:
-        """What an event is; standby duty can't be changed here."""
+        """What an event is."""
         if (event_id := parse_uid(uid)) is None:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="not_an_exception"
             )
-        if event_id.kind is IntervalKind.STANDBY_DUTY:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="standby_duty_not_changeable"
-            )
         return event_id
 
-    async def _async_set(self, event: dict[str, Any]) -> None:
+    def _change(self, event: dict[str, Any]) -> AvailabilityChange:
+        """The availability change an event asks for."""
         if event.get(EVENT_RRULE):
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="recurring_not_supported"
             )
-        change = event_to_change(
+        return event_to_change(
             to_datetime(event[EVENT_START]),
             to_datetime(event[EVENT_END]),
             event.get(EVENT_SUMMARY) or "",
@@ -181,29 +173,6 @@ class AvailabilityCalendar(CoordinatorEntity[ScheduleCoordinator], CalendarEntit
             self._data.codes,
             self._data.settings.default_available,
         )
-        try:
-            await self._data.api.set_availability(
-                self._membership_id,
-                change.start,
-                change.end,
-                change.available,
-                comments=change.comments,
-                availability_code_id=change.availability_code_id,
-                ignore_schedule_warnings=self._data.settings.ignore_schedule_warnings,
-            )
-        except FireServiceRotaError as err:
-            raise self._error(err, "write_failed") from err
-
-    async def _async_clear(self, event_id: EventId) -> None:
-        try:
-            await self._data.api.clear_availability(
-                self._membership_id,
-                event_id.start,
-                event_id.end,
-                ignore_schedule_warnings=self._data.settings.ignore_schedule_warnings,
-            )
-        except FireServiceRotaError as err:
-            raise self._error(err, "write_failed") from err
 
     def _error(self, err: FireServiceRotaError, translation_key: str) -> HomeAssistantError:
         """The error to show for a failed request; sign in again when needed."""
