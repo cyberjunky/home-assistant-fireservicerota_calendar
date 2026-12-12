@@ -400,6 +400,36 @@ async def test_delete_event_in_google(
     assert google.shown() == BLOCKS
 
 
+async def test_edit_during_a_sync_is_kept(
+    hass: HomeAssistant,
+    google: FakeGoogle,
+    schedule: FakeSchedule,
+    synced,
+    freezer,
+    mock_api: MagicMock,
+) -> None:
+    """An event that is edited again while its first edit is being sent keeps the last edit."""
+    event_id = google.find(at(13, 12))
+    # The new title becomes a comment, so this sync also has to write the event
+    google.events[event_id]["summary"] = "Available from home"
+    google.move(event_id, at(13, 12), at(13, 20))
+
+    def set_and_edit(*args: Any, **kwargs: Any) -> dict:
+        mock_api.set_availability.side_effect = schedule.set
+        google.move(event_id, at(13, 12), at(13, 22))
+        return schedule.set(*args, **kwargs)
+
+    mock_api.set_availability.side_effect = set_and_edit
+    await _sync(hass, freezer)
+    await _sync(hass, freezer)
+    assert schedule.changes == [(at(13, 12), at(13, 22), True, "Available from home")]
+    # The comment is only on the part that differs from the recurring schedule
+    assert google.shown()[1:3] == [
+        ("Available", at(13, 12), at(13, 18)),
+        ("Available", at(13, 18), at(13, 22)),
+    ]
+
+
 async def test_refused_change_is_put_back(
     hass: HomeAssistant,
     google: FakeGoogle,

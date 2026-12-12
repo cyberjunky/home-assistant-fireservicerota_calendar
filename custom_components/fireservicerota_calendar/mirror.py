@@ -336,8 +336,10 @@ class Mirror:
             try:
                 self._remember(part, content, await self._source.async_patch(match, content))
             except GoneError:
-                # Changed or deleted by the user just now: the next sync handles that
-                continue
+                # Changed or deleted by the user just now. An event that was just edited has no
+                # record left; without one the next sync would undo this newer edit.
+                if match.id not in records:
+                    self._remember(part, content, replace(match, content=content))
 
         for event_id, event in left.items():
             try:
