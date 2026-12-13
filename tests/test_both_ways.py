@@ -31,6 +31,7 @@ from radicale.app import Application
 
 from custom_components.fireservicerota_calendar.dav import DavCalendar
 from custom_components.fireservicerota_calendar.outlook import OUTLOOK, PROPERTY
+from custom_components.fireservicerota_calendar.sources import dav_calendar_client
 
 from .conftest import AMS, at
 from .test_google import BLOCKS, MODULE, OPTIONS, FakeSchedule, _sync, schedule  # noqa: F401
@@ -270,7 +271,8 @@ async def _dav(
             **options,
             "source_type": "caldav",
             "both_ways": True,
-            "caldav_url": calendar.url,
+            # As iCloud does: the calendars are on another server than the account
+            "caldav_url": calendar.url.replace("127.0.0.1", "localhost"),
             "caldav_username": "me",
             "caldav_password": "secret",
             "caldav_calendar": calendar.calendar_url,
@@ -502,6 +504,16 @@ async def test_switch_both_ways_off(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert calendar.shown() == []
     assert schedule.changes == []
+
+
+def test_icloud_servers() -> None:
+    """The calendars are on a server of the account; answers may name the general one."""
+    calendar = "https://p1-caldav.icloud.com:443/123/calendars/bwr/"
+    client = dav_calendar_client("https://caldav.icloud.com", calendar, "me", "secret")
+    assert str(client.calendar(url=calendar).url) == calendar
+    for href in ("/123/calendars/bwr/a.ics", "https://caldav.icloud.com/123/calendars/bwr/a.ics"):
+        url = client.calendar(url=calendar).url.join(href)
+        assert str(url) == "https://p1-caldav.icloud.com:443/123/calendars/bwr/a.ics"
 
 
 def test_outlook_property_is_a_named_property() -> None:

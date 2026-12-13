@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 import aiohttp
 from caldav.davclient import DAVClient
 from caldav.lib.error import AuthorizationError, DAVError
+from caldav.lib.url import URL
 from homeassistant.components.calendar import DOMAIN as CALENDAR_DOMAIN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -149,6 +150,22 @@ class CalDavCalendar:
 
 def dav_client(url: str, username: str, password: str) -> DAVClient:
     return DAVClient(url=url, username=username, password=password, timeout=30)
+
+
+def dav_calendar_client(
+    account_url: str, calendar_url: str, username: str, password: str
+) -> DAVClient:
+    """A client for one calendar, which can be on another server than the account.
+
+    iCloud has the calendars of each account on a server of their own, such as
+    p152-caldav.icloud.com, but may still name caldav.icloud.com in its answers.
+    """
+    client = dav_client(calendar_url, username, password)
+    account = URL.objectify(account_url)
+    # Not in the caldav versions of older Home Assistant versions
+    if account.hostname and hasattr(client.url, "with_host_alias"):
+        client.url = client.url.with_host_alias(account.hostname)
+    return client
 
 
 def list_caldav_calendars(url: str, username: str, password: str) -> list[CalDavCalendar]:

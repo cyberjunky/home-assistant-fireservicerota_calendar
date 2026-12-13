@@ -20,7 +20,7 @@ from .sources import (
     SourceAuthError,
     SourceError,
     SourceEvent,
-    dav_client,
+    dav_calendar_client,
     events_in,
     parse_calendar,
 )
@@ -102,7 +102,8 @@ class DavCalendar:
         self._account = (url, username, password)
 
     def _open(self) -> DAVClient:
-        return dav_client(*self._account)
+        url, username, password = self._account
+        return dav_calendar_client(url, self.calendar_id, username, password)
 
     def _search(self, start: dt.datetime, end: dt.datetime) -> list[tuple[str, str]]:
         """The address and the data of the events that overlap a period."""
