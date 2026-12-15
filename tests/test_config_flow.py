@@ -164,6 +164,7 @@ async def test_icloud(hass: HomeAssistant, mock_api: MagicMock, mock_caldav: Mag
         CONF_CALDAV_CALENDAR: "https://caldav.icloud.com/1/calendars/bwr/",
         **SETTINGS,
         "both_ways": False,
+        "show_unavailable": True,
     }
 
 

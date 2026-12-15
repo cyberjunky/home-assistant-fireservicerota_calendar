@@ -519,3 +519,41 @@ def test_icloud_servers() -> None:
 def test_outlook_property_is_a_named_property() -> None:
     """Graph wants this exact form."""
     assert re.fullmatch(r"String \{[0-9a-f-]{36}\} Name \w+", PROPERTY)
+
+
+@pytest.mark.parametrize("calendar", ["dav"], indirect=True)
+async def test_caldav_times_are_local(
+    hass: HomeAssistant,
+    calendar: Dav,
+    schedule: FakeSchedule,  # noqa: F811
+    freezer,
+) -> None:
+    """Events are in the time zone of Home Assistant, which the calendar describes once."""
+    schedule.set(7, at(13, 18), at(13, 19), True)
+    await _sync(hass, freezer)
+    for start in (at(13, 12), at(14, 12)):
+        _, written = calendar._find(start)
+        assert written.walk("VEVENT")[0]["DTSTART"].params["TZID"] == "Europe/Amsterdam"
+        assert [tz["TZID"] for tz in written.walk("VTIMEZONE")] == ["Europe/Amsterdam"]
+
+
+@pytest.mark.parametrize("calendar", ["dav"], indirect=True)
+async def test_caldav_events_in_utc_are_written_again(
+    hass: HomeAssistant, calendar: Dav, config_entry: MockConfigEntry, freezer
+) -> None:
+    """Events made before 0.4.0, in UTC, get local times once."""
+    calendar.move(at(13, 12), at(13, 12), at(13, 18))
+    _, before = calendar._find(at(13, 12))
+    assert "TZID" not in before.walk("VEVENT")[0]["DTSTART"].params
+    mirror = config_entry.runtime_data.sync.mirror
+    await mirror.async_save()
+    del mirror._data["version"]
+    await mirror._store.async_save(mirror._data)
+    mirror._data = None
+    await _sync(hass, freezer)
+    _, after = calendar._find(at(13, 12))
+    assert after.walk("VEVENT")[0]["DTSTART"].params["TZID"] == "Europe/Amsterdam"
+    assert calendar.shown() == BLOCKS
+    writes = calendar.writes
+    await _sync(hass, freezer)
+    assert calendar.writes == writes

@@ -66,9 +66,14 @@ You get a calendar for each station you belong to, named after the station in Br
 | Delete a change, such as "Niet beschikbaar" | The change is removed and your recurring schedule applies again. |
 | Add an event "Beschikbaar" or "Niet beschikbaar" | You are (un)available for that period. |
 
-A change BrandweerRooster refuses, and a change to standby duty, is put back in your calendar and you get a notification. If you delete all the availability events at once, they are put back too, and your availability doesn't change. The events don't remind you and don't mark you as busy. When you choose another calendar or remove the integration, the coming events are taken out again.
+A change BrandweerRooster refuses, and a change to standby duty, is put back in your calendar and you get a notification. An event that overlaps standby duty changes only the time around it. If you delete all the availability events at once, they are put back too, and your availability doesn't change. The events don't remind you and don't mark you as busy. When you choose another calendar or remove the integration, the coming events are taken out again.
 
 Your main calendar is fine: with **Other events** on **Ignore them**, the default for these calendars, your normal appointments change nothing.
+
+### Only available, and standby duty in a calendar of its own
+
+- **Show when I'm unavailable** (under **Configure**): switch it off to see only when you are available. No event then means unavailable: deleting an event, or making it shorter, makes you unavailable for that time, also where your recurring schedule says available. Add an event "Beschikbaar" to be available.
+- **Standby duty in another calendar** (when you choose the calendar, under **⋮ → Reconfigure**): standby duty goes to a calendar of its own, so you can give it a colour of its own, such as blue for "op blauw staan". Make the calendar in your calendar app first. Events you add to it change nothing, and standby duty you move or delete there is put back. A calendar service can't make a calendar of your own read only, so it can still be moved on your phone for a few minutes.
 
 ### Set up your calendar
 
@@ -171,6 +176,7 @@ Any calendar entity works, for example one from the CalDAV, Google Calendar, Rem
 | Setting | What it does |
 |---|---|
 | Put my availability in this calendar | For iCloud and CalDAV: on for both ways, off to only read your events. Off if you set it up before version 0.3.0. |
+| Show when I'm unavailable | On by default. Off: only the periods you are available are in your calendar. Google, Outlook, iCloud and CalDAV. |
 | Station | The station whose availability the events change, if you belong to more than one. |
 | Days ahead | How far ahead events are synced (default 60). Events further ahead are synced when they come closer. |
 | Other events | What an event like "Tandarts" means, whose title doesn't say whether you are available: ignore it (default for Google, Outlook, iCloud and CalDAV), make you unavailable (default for the read-only choices) or make you available. |
@@ -193,13 +199,13 @@ For events you add yourself:
 
 - **New event:** you are made (un)available for its period, at the next sync. When the event has already started, only the remaining part is sent.
 - **Moved or changed event:** the old period is cleared and the new one is sent.
-- **Deleted event:** the period is cleared, so your recurring schedule applies again.
+- **Deleted event:** the period is cleared, so your recurring schedule applies again. With **Show when I'm unavailable** off, deleting a "Beschikbaar" event makes you unavailable instead.
 - **Refused event:** you get a notification with the reason. It isn't sent again until you change or delete the event.
 
 ## Limitations
 
 - **Delay:** your phone first has to send a change to your calendar service, and then the sync has to pick it up. Calendar links are read every 5 minutes, and Outlook can take longer to update a published calendar. This is meant for planning ahead, not for "I'm leaving now".
-- **Standby duty** (kazernedienst) can't be changed: that goes through a duty exchange in BrandweerRooster.
+- **Standby duty** (kazernedienst) can't be changed: that goes through a duty exchange in BrandweerRooster. An event over standby duty, such as "Vakantie", changes only the time around it; one that is only standby duty is refused.
 - **Clearing is by period:** deleting an event clears *every* change in that period, including one you made in the BrandweerRooster app. Changes from other events that overlap are sent again.
 - **Changes in the BrandweerRooster calendar in Home Assistant:** your recurring schedule itself never changes. Deleting one of its blocks makes you unavailable for that period, and shortening or moving a block makes you unavailable for the part you dropped. A block longer than a day is not removed in one go: add a "Niet beschikbaar" event instead. Repeating events can't be added there.
 - **Both ways:** your availability is in your calendar for the number of days ahead you chose. Events you move beyond that disappear from your calendar until they come closer, but the change is made.

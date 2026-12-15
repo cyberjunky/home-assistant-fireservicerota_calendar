@@ -25,25 +25,61 @@ MAX_DROPPED_BLOCK = dt.timedelta(hours=25)
 
 
 class AvailabilityEditor:
-    """Changes the availability at one station."""
+    """Changes the availability at one station, never during standby duty."""
 
-    def __init__(self, api: FireServiceRota, membership_id: int, settings: Settings) -> None:
-        """Edit the availability of a membership."""
+    def __init__(
+        self,
+        api: FireServiceRota,
+        membership_id: int,
+        settings: Settings,
+        *,
+        unavailable_hidden: bool = False,
+    ) -> None:
+        """Edit the availability of a membership.
+
+        With unavailable_hidden the calendar shows only when the user is available, so
+        what the user takes out of an event always becomes unavailable.
+        """
         self._api = api
         self._membership_id = membership_id
         self._settings = settings
+        self._unavailable_hidden = unavailable_hidden
+
+    async def _async_free(
+        self, start: dt.datetime, end: dt.datetime
+    ) -> list[tuple[dt.datetime, dt.datetime]]:
+        """The parts of a period that are not standby duty."""
+        schedule = await self._api.get_schedule(self._membership_id, start, end)
+        duty = [i for i in schedule if i.kind is IntervalKind.STANDBY_DUTY]
+        return _without(start, end, [(i.start, i.end) for i in duty])
 
     async def async_set(self, change: AvailabilityChange) -> None:
-        """Make the user available or unavailable."""
-        await self._api.set_availability(
-            self._membership_id,
-            change.start,
-            change.end,
-            change.available,
-            comments=change.comments,
-            availability_code_id=change.availability_code_id,
-            ignore_schedule_warnings=self._settings.ignore_schedule_warnings,
-        )
+        """Make the user available or unavailable, except during standby duty."""
+        parts = await self._async_free(change.start, change.end)
+        if not parts:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="standby_duty_not_changeable"
+            )
+        for start, end in parts:
+            await self._api.set_availability(
+                self._membership_id,
+                start,
+                end,
+                change.available,
+                comments=change.comments,
+                availability_code_id=change.availability_code_id,
+                ignore_schedule_warnings=self._settings.ignore_schedule_warnings,
+            )
+
+    async def async_clear(self, start: dt.datetime, end: dt.datetime) -> None:
+        """Let the recurring schedule apply again, except during standby duty."""
+        for part_start, part_end in await self._async_free(start, end):
+            await self._api.clear_availability(
+                self._membership_id,
+                part_start,
+                part_end,
+                ignore_schedule_warnings=self._settings.ignore_schedule_warnings,
+            )
 
     async def async_delete(self, event_id: EventId) -> None:
         """Remove a change, or be unavailable during a block of the recurring schedule."""
@@ -51,8 +87,11 @@ class AvailabilityEditor:
         if event_id.kind is IntervalKind.RECURRING:
             _check_block_length(event_id)
             await self._async_set_unavailable(event_id.start, event_id.end)
-        else:
-            await self._async_clear(event_id)
+            return
+        await self._async_clear(event_id)
+        if self._unavailable_hidden:
+            # Without the change the recurring schedule may make the user available
+            await self._async_set_unavailable(event_id.start, event_id.end)
 
     async def async_update(self, event_id: EventId, change: AvailabilityChange) -> None:
         """Change availability for an event's new period.
@@ -63,7 +102,9 @@ class AvailabilityEditor:
         """
         _check_changeable(event_id)
         dropped: list[tuple[dt.datetime, dt.datetime]] = []
-        if event_id.kind is IntervalKind.RECURRING and change.available:
+        if change.available and (
+            event_id.kind is IntervalKind.RECURRING or self._unavailable_hidden
+        ):
             now = dt_util.now()
             dropped = [
                 (start, end)
@@ -73,7 +114,7 @@ class AvailabilityEditor:
                 )
                 if max(start, now) < end
             ]
-            if dropped:
+            if dropped and event_id.kind is IntervalKind.RECURRING:
                 _check_block_length(event_id)
         if event_id.kind is IntervalKind.EXCEPTION:
             await self._async_clear(event_id)
@@ -88,12 +129,26 @@ class AvailabilityEditor:
             await self.async_set(AvailabilityChange(start, end, available=False))
 
     async def _async_clear(self, event_id: EventId) -> None:
-        await self._api.clear_availability(
-            self._membership_id,
-            event_id.start,
-            event_id.end,
-            ignore_schedule_warnings=self._settings.ignore_schedule_warnings,
-        )
+        await self.async_clear(event_id.start, event_id.end)
+
+
+def _without(
+    start: dt.datetime, end: dt.datetime, taken: list[tuple[dt.datetime, dt.datetime]]
+) -> list[tuple[dt.datetime, dt.datetime]]:
+    """The parts of a period outside the taken periods."""
+    parts = [(start, end)]
+    for taken_start, taken_end in taken:
+        rest = []
+        for part_start, part_end in parts:
+            if taken_end <= part_start or taken_start >= part_end:
+                rest.append((part_start, part_end))
+                continue
+            if part_start < taken_start:
+                rest.append((part_start, taken_start))
+            if taken_end < part_end:
+                rest.append((taken_end, part_end))
+        parts = rest
+    return parts
 
 
 def _check_changeable(event_id: EventId) -> None:

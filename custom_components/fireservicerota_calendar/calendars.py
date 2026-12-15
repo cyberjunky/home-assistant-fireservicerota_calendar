@@ -15,6 +15,7 @@ from .const import (
     CONF_CALDAV_PASSWORD,
     CONF_CALDAV_URL,
     CONF_CALDAV_USERNAME,
+    CONF_DUTY_CALENDAR,
     CONF_ICS_URL,
     CONF_SOURCE_CALENDAR,
     CONF_SOURCE_TYPE,
@@ -44,22 +45,35 @@ def is_both_ways(options: Mapping[str, Any]) -> bool:
     return kind in PROVIDERS or (kind in DAV_SOURCES and options.get(CONF_BOTH_WAYS, False))
 
 
-def open_two_way(hass: HomeAssistant, entry: ConfigEntry) -> TwoWayCalendar | None:
-    """The calendar of an entry, if it is one that can be written."""
+def duty_calendar(options: Mapping[str, Any]) -> str | None:
+    """The calendar for standby duty, when it is not the calendar of everything else."""
+    main = options.get(CONF_ACCOUNT_CALENDAR) or options.get(CONF_CALDAV_CALENDAR)
+    duty = options.get(CONF_DUTY_CALENDAR)
+    return duty if duty and duty != main else None
+
+
+def open_two_way(
+    hass: HomeAssistant, entry: ConfigEntry, *, duty: bool = False
+) -> TwoWayCalendar | None:
+    """The calendar of an entry, if it is one that can be written; or its duty calendar."""
     options = entry.options
     kind = options.get(CONF_SOURCE_TYPE)
+    duty_id = duty_calendar(options)
+    if duty and duty_id is None:
+        return None
     if (provider := PROVIDERS.get(kind or "")) is not None:
         if provider.key not in entry.data:
             return None
         api = AccountApi(hass, provider, entry.data[provider.key], entry)
-        return provider.open(api, options[CONF_ACCOUNT_CALENDAR], entry.entry_id)
+        calendar_id = duty_id if duty and duty_id else options[CONF_ACCOUNT_CALENDAR]
+        return provider.open(api, calendar_id, entry.entry_id)
     if kind in DAV_SOURCES:
         return DavCalendar(
             hass,
             options.get(CONF_CALDAV_URL) or ICLOUD_CALDAV_URL,
             options[CONF_CALDAV_USERNAME],
             options[CONF_CALDAV_PASSWORD],
-            options[CONF_CALDAV_CALENDAR],
+            duty_id if duty and duty_id else options[CONF_CALDAV_CALENDAR],
             "iCloud" if kind == SOURCE_ICLOUD else "CalDAV",
             entry.entry_id,
         )

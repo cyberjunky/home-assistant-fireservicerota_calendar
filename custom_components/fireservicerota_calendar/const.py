@@ -28,6 +28,9 @@ CONF_CALDAV_USERNAME: Final = "caldav_username"
 CONF_CALDAV_PASSWORD: Final = "caldav_password"
 CONF_CALDAV_CALENDAR: Final = "caldav_calendar"
 CONF_BOTH_WAYS: Final = "both_ways"
+# A second calendar for standby duty; none puts it in the first calendar
+CONF_DUTY_CALENDAR: Final = "duty_calendar"
+CONF_SHOW_UNAVAILABLE: Final = "show_unavailable"
 CONF_MEMBERSHIP: Final = "membership"
 CONF_LOOKAHEAD_DAYS: Final = "lookahead_days"
 CONF_DEFAULT_AVAILABILITY: Final = "default_availability"
@@ -54,6 +57,7 @@ IGNORE: Final = "ignore"
 DEFAULT_LOOKAHEAD_DAYS: Final = 60
 DEFAULT_DEFAULT_AVAILABILITY: Final = UNAVAILABLE
 DEFAULT_IGNORE_WARNINGS: Final = False
+DEFAULT_SHOW_UNAVAILABLE: Final = True
 
 # How far ahead the coordinator reads the schedule, for the current and next event
 SCHEDULE_DAYS: Final = 14

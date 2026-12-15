@@ -11,10 +11,12 @@ is also put in the calendar; see mirror.py.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
 from aiofireservicerota import (
     AvailabilityCode,
@@ -25,12 +27,14 @@ from aiofireservicerota import (
 )
 from homeassistant.components import persistent_notification
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_SOURCE_TYPE, DOMAIN, SYNC_INTERVAL
+from .editor import AvailabilityEditor
 from .mapping import AvailabilityChange, event_to_change, names_availability, to_datetime
 from .mirror import Mirror
 from .sources import EntitySource, EventSource, SourceAuthError, SourceError
@@ -53,6 +57,8 @@ class SentChange(TypedDict):
     membership_id: int
     start: str
     end: str
+    # Missing in changes sent before 0.4.0
+    available: NotRequired[bool]
 
 
 class FailedChange(TypedDict):
@@ -100,12 +106,15 @@ class CalendarSync:
         settings: Settings,
         coordinators: Iterable[ScheduleCoordinator],
         mirror: Mirror | None = None,
+        duty_mirror: Mirror | None = None,
     ) -> None:
         """Set up the sync; async_start starts it."""
         self.hass = hass
         self.source = source
         self._source = source
         self.mirror = mirror
+        # Standby duty in a calendar of its own: the user's events in it are ignored
+        self.duty_mirror = duty_mirror
         self.membership_id = membership_id
         self.last_sync: datetime | None = None
         self.last_error: str | None = None
@@ -158,9 +167,8 @@ class CalendarSync:
                         self.hass, self.async_sync(only_if_changed=True), f"{DOMAIN} check"
                     )
 
-            self._unsubscribe.append(
-                async_track_time_interval(self.hass, _check, self.mirror.check_interval)
-            )
+            check_interval = min(m.check_interval for m in self._mirrors)
+            self._unsubscribe.append(async_track_time_interval(self.hass, _check, check_interval))
             # Show a change made in Home Assistant or BrandweerRooster as soon as it is read
             for coordinator in self._coordinators:
                 if coordinator.membership_id == self.membership_id:
@@ -195,7 +203,7 @@ class CalendarSync:
             save = False
             try:
                 wanted = await self._async_wanted_changes(now := dt_util.now())
-                if only_if_changed and self.mirror is not None and not self.mirror.changed:
+                if only_if_changed and not any(m.changed for m in self._mirrors):
                     return
                 save = True
                 changed = await self._async_sync(now, wanted)
@@ -222,13 +230,20 @@ class CalendarSync:
             finally:
                 if save:
                     await self._store.async_save(self._data)
-                    if self.mirror is not None:
-                        await self.mirror.async_save()
+                    for mirror in self._mirrors:
+                        await mirror.async_save()
             self.last_sync = dt_util.utcnow()
             self.last_error = None
         if changed:
             for coordinator in self._coordinators:
                 await coordinator.async_request_refresh()
+
+    @property
+    def _mirrors(self) -> list[Mirror]:
+        return [m for m in (self.mirror, self.duty_mirror) if m is not None]
+
+    def _editor(self, membership_id: int) -> AvailabilityEditor:
+        return AvailabilityEditor(self._api, membership_id, self._settings)
 
     async def _async_sync(self, now: datetime, wanted: dict[str, AvailabilityChange]) -> bool:
         """One sync; True if something changed in FireServiceRota."""
@@ -248,12 +263,13 @@ class CalendarSync:
             record = sent[key]
             start = max(datetime.fromisoformat(record["start"]), now)
             end = datetime.fromisoformat(record["end"])
-            await self._api.clear_availability(
-                record["membership_id"],
-                start,
-                end,
-                ignore_schedule_warnings=self._settings.ignore_schedule_warnings,
-            )
+            editor = self._editor(record["membership_id"])
+            await editor.async_clear(start, end)
+            hidden = self.mirror is not None and not self._settings.show_unavailable
+            if hidden and record.get("available"):
+                # The calendar shows no event where the user is unavailable: so it must be
+                with suppress(ServiceValidationError):
+                    await editor.async_set(AvailabilityChange(start, end, available=False))
             del sent[key]
             cleared.append((start, end))
             changed = True
@@ -270,18 +286,12 @@ class CalendarSync:
                 continue
             start = max(change.start, now)
             try:
-                await self._api.set_availability(
-                    self.membership_id,
-                    start,
-                    change.end,
-                    change.available,
-                    comments=change.comments,
-                    availability_code_id=change.availability_code_id,
-                    ignore_schedule_warnings=self._settings.ignore_schedule_warnings,
+                await self._editor(self.membership_id).async_set(
+                    dataclasses.replace(change, start=start)
                 )
             except FireServiceRotaAuthenticationError, FireServiceRotaConnectionError:
                 raise
-            except FireServiceRotaError as err:
+            except (FireServiceRotaError, HomeAssistantError) as err:
                 # Refused, e.g. because the station would be short: don't send it again
                 failed[key] = {"summary": _describe(change), "error": str(err)}
                 _LOGGER.warning("FireServiceRota refused %s: %s", _describe(change), err)
@@ -290,17 +300,17 @@ class CalendarSync:
                 "membership_id": self.membership_id,
                 "start": start.isoformat(),
                 "end": change.end.isoformat(),
+                "available": change.available,
             }
             changed = True
             _LOGGER.debug("Sent %s", _describe(change))
 
         self._update_notification()
 
-        if self.mirror is not None:
-            changed |= await self.mirror.async_apply_edits(now)
-            await self.mirror.async_write(
-                now, [change for key, change in wanted.items() if key in sent]
-            )
+        covered = [change for key, change in wanted.items() if key in sent]
+        for mirror in self._mirrors:
+            changed |= await mirror.async_apply_edits(now)
+            await mirror.async_write(now, covered if mirror is self.mirror else [])
         return changed
 
     async def _async_wanted_changes(self, now: datetime) -> dict[str, AvailabilityChange]:
@@ -308,6 +318,8 @@ class CalendarSync:
         wanted: dict[str, AvailabilityChange] = {}
         if self.mirror is not None:
             events = await self.mirror.async_read(now, self._lookahead)
+            if self.duty_mirror is not None:
+                await self.duty_mirror.async_read(now, self._lookahead)
         else:
             events = await self._source.async_get_events(now, now + self._lookahead)
         for event in events:

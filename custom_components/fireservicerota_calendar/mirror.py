@@ -14,7 +14,7 @@ import logging
 from collections.abc import Iterable
 from contextlib import suppress
 from dataclasses import replace
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, NotRequired, TypedDict
 
 from aiofireservicerota import (
     AvailabilityCode,
@@ -33,6 +33,7 @@ from homeassistant.util import dt as dt_util
 
 from .calendars import open_two_way
 from .const import DOMAIN
+from .dav import DavCalendar
 from .editor import AvailabilityEditor
 from .mapping import (
     AvailabilityChange,
@@ -74,18 +75,28 @@ class MirrorData(TypedDict):
     calendar_id: str
     membership_id: int
     events: dict[str, MirroredEvent]
+    # 2 since CalDAV events are in local time instead of UTC
+    version: NotRequired[int]
 
 
-def _store(hass: HomeAssistant, entry_id: str) -> Store[MirrorData]:
-    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.mirror")
+VERSION = 2
+
+
+def _store(hass: HomeAssistant, entry_id: str, duty: bool = False) -> Store[MirrorData]:
+    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.{'duty' if duty else 'mirror'}")
 
 
 async def async_remove_mirror(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Delete the coming events this integration made, and forget about them."""
-    store = _store(hass, entry.entry_id)
+    for duty in (False, True):
+        await _async_remove(hass, entry, duty)
+
+
+async def _async_remove(hass: HomeAssistant, entry: ConfigEntry, duty: bool) -> None:
+    store = _store(hass, entry.entry_id, duty)
     if (data := await store.async_load()) is None:
         return
-    calendar = open_two_way(hass, entry)
+    calendar = open_two_way(hass, entry, duty=duty)
     if calendar is not None and calendar.calendar_id == data["calendar_id"]:
         now = dt_util.utcnow()
         try:
@@ -131,6 +142,18 @@ def _subtract(
     return parts
 
 
+def shows(interval: ScheduleInterval, *, duty: bool | None, unavailable: bool) -> bool:
+    """Whether a calendar shows an interval.
+
+    duty is True for a calendar of standby duty only, False for one without it, and None
+    for one with everything.
+    """
+    is_duty = interval.kind is IntervalKind.STANDBY_DUTY
+    if duty is not None and is_duty != duty:
+        return False
+    return is_duty or unavailable or interval.available
+
+
 class Mirror:
     """Keeps the events in the calendar and the schedule in FireServiceRota the same."""
 
@@ -143,16 +166,28 @@ class Mirror:
         source: TwoWayCalendar,
         membership_id: int,
         settings: Settings,
+        *,
+        duty: bool | None = None,
+        show_unavailable: bool = True,
     ) -> None:
-        """Set up the mirror of one station in one calendar."""
+        """Set up the mirror of one station in one calendar.
+
+        duty is True for the calendar of standby duty only, False for the calendar of
+        everything else, and None when one calendar has everything. Without
+        show_unavailable only the periods the user is available are shown.
+        """
         self.hass = hass
         self._entry = entry
         self._api = api
         self._codes = codes
         self._source = source
         self._membership_id = membership_id
-        self._editor = AvailabilityEditor(api, membership_id, settings)
-        self._store = _store(hass, entry.entry_id)
+        self._duty = duty
+        self._show_unavailable = show_unavailable
+        self._editor = AvailabilityEditor(
+            api, membership_id, settings, unavailable_hidden=not show_unavailable
+        )
+        self._store = _store(hass, entry.entry_id, duty is True)
         self._data: MirrorData | None = None
         self._live: dict[str, CalendarItem] = {}
         self._last_read: list[CalendarItem] | None = None
@@ -183,6 +218,11 @@ class Mirror:
                 "membership_id": self._membership_id,
                 "events": {},
             }
+        elif data.get("version", 1) < 2 and isinstance(self._source, DavCalendar):
+            # Write the events again, now in local time: some apps showed UTC times
+            for record in data["events"].values():
+                record["written"] = Content(**{**record["written"], "summary": ""})
+        data["version"] = VERSION
         return data
 
     async def async_save(self) -> None:
@@ -324,6 +364,7 @@ class Mirror:
         wanted = [
             (part, self._content(part))
             for interval in shown_intervals(schedule)
+            if shows(interval, duty=self._duty, unavailable=self._show_unavailable)
             for part in _subtract(interval, covered)
             if part.end > now and part.start < self._end
         ]

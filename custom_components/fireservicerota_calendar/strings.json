@@ -58,7 +58,11 @@
         "title": "Choose the calendar",
         "description": "Your availability is added to this calendar, without reminders and without marking you as busy. Your own events in it are never changed or deleted.",
         "data": {
-          "account_calendar": "Calendar"
+          "account_calendar": "Calendar",
+          "duty_calendar": "Standby duty in another calendar"
+        },
+        "data_description": {
+          "duty_calendar": "Optional. Choose a calendar of its own for standby duty, for example to give it a colour of its own. Your own events in it change nothing."
         }
       },
       "google": {
@@ -96,7 +100,11 @@
         "title": "Choose the calendar",
         "description": "Your availability is put in the calendar you choose. Your own events in it are never changed or deleted.",
         "data": {
-          "caldav_calendar": "Calendar"
+          "caldav_calendar": "Calendar",
+          "duty_calendar": "Standby duty in another calendar"
+        },
+        "data_description": {
+          "duty_calendar": "Optional. Choose a calendar of its own for standby duty, for example to give it a colour of its own. Your own events in it change nothing."
         }
       },
       "entity": {
@@ -114,14 +122,16 @@
           "membership": "Station",
           "lookahead_days": "Days ahead",
           "default_availability": "Other events",
-          "ignore_schedule_warnings": "Save changes that leave the station short"
+          "ignore_schedule_warnings": "Save changes that leave the station short",
+          "show_unavailable": "Show when I'm unavailable"
         },
         "data_description": {
           "both_ways": "Your availability becomes events in the calendar, and changing them there changes your availability. When off, only events you add yourself are read.",
           "membership": "The station whose availability the events change.",
           "lookahead_days": "Events further ahead are synced when they come within this many days.",
           "ignore_schedule_warnings": "When off, FireServiceRota refuses such a change and you get a notification.",
-          "default_availability": "Events whose title doesn't say whether you are available, such as \"Dentist\"."
+          "default_availability": "Events whose title doesn't say whether you are available, such as \"Dentist\".",
+          "show_unavailable": "When off, the calendar only shows when you are available: no event means unavailable. Deleting an event or making it shorter makes you unavailable for that time."
         }
       },
       "reauth_confirm": {
@@ -166,14 +176,16 @@
           "membership": "Station",
           "lookahead_days": "Days ahead",
           "default_availability": "Other events",
-          "ignore_schedule_warnings": "Save changes that leave the station short"
+          "ignore_schedule_warnings": "Save changes that leave the station short",
+          "show_unavailable": "Show when I'm unavailable"
         },
         "data_description": {
           "both_ways": "Your availability becomes events in the calendar, and changing them there changes your availability. When off, only events you add yourself are read.",
           "membership": "The station whose availability the events change.",
           "lookahead_days": "Events further ahead are synced when they come within this many days.",
           "ignore_schedule_warnings": "When off, FireServiceRota refuses such a change and you get a notification.",
-          "default_availability": "Events whose title doesn't say whether you are available, such as \"Dentist\"."
+          "default_availability": "Events whose title doesn't say whether you are available, such as \"Dentist\".",
+          "show_unavailable": "When off, the calendar only shows when you are available: no event means unavailable. Deleting an event or making it shorter makes you unavailable for that time."
         }
       }
     },

@@ -15,6 +15,7 @@ from .const import (
     CONF_CALDAV_CALENDAR,
     CONF_CALDAV_PASSWORD,
     CONF_CALDAV_USERNAME,
+    CONF_DUTY_CALENDAR,
     CONF_ICS_URL,
     SOURCE_GOOGLE_ACCOUNT,
     SOURCE_OUTLOOK_ACCOUNT,
@@ -34,6 +35,7 @@ TO_REDACT = {
     CONF_CALDAV_USERNAME,
     CONF_CALDAV_PASSWORD,
     CONF_CALDAV_CALENDAR,
+    CONF_DUTY_CALENDAR,
 }
 
 
@@ -66,6 +68,7 @@ async def async_get_config_entry_diagnostics(
             "last_error": sync.last_error,
             "sent": list(sync.data["sent"].values()),
             "events_in_calendar": sync.mirror.count if sync.mirror else None,
+            "events_in_duty_calendar": sync.duty_mirror.count if sync.duty_mirror else None,
             "failed": len(sync.data["failed"]),
         },
     }

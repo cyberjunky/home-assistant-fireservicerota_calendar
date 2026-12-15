@@ -58,7 +58,11 @@
         "title": "Kies de agenda",
         "description": "Je beschikbaarheid komt in deze agenda te staan, zonder herinneringen en zonder dat je als bezet wordt getoond. Je eigen afspraken worden nooit gewijzigd of verwijderd.",
         "data": {
-          "account_calendar": "Agenda"
+          "account_calendar": "Agenda",
+          "duty_calendar": "Kazernedienst in een andere agenda"
+        },
+        "data_description": {
+          "duty_calendar": "Optioneel. Kies een eigen agenda voor kazernedienst, bijvoorbeeld om die een eigen kleur te geven. Je eigen afspraken daarin veranderen niets."
         }
       },
       "google": {
@@ -96,7 +100,11 @@
         "title": "Kies de agenda",
         "description": "Je beschikbaarheid komt in de agenda die je kiest. Je eigen afspraken daarin worden nooit gewijzigd of verwijderd.",
         "data": {
-          "caldav_calendar": "Agenda"
+          "caldav_calendar": "Agenda",
+          "duty_calendar": "Kazernedienst in een andere agenda"
+        },
+        "data_description": {
+          "duty_calendar": "Optioneel. Kies een eigen agenda voor kazernedienst, bijvoorbeeld om die een eigen kleur te geven. Je eigen afspraken daarin veranderen niets."
         }
       },
       "entity": {
@@ -114,14 +122,16 @@
           "membership": "Post",
           "lookahead_days": "Dagen vooruit",
           "default_availability": "Andere afspraken",
-          "ignore_schedule_warnings": "Ook wijzigingen opslaan waardoor de post onderbezet raakt"
+          "ignore_schedule_warnings": "Ook wijzigingen opslaan waardoor de post onderbezet raakt",
+          "show_unavailable": "Laat zien wanneer ik niet beschikbaar ben"
         },
         "data_description": {
           "both_ways": "Je beschikbaarheid wordt afspraken in de agenda; wijzig je ze daar, dan verandert je beschikbaarheid mee. Uit: alleen afspraken die je zelf toevoegt worden gelezen.",
           "membership": "De post waarvan de afspraken je beschikbaarheid wijzigen.",
           "lookahead_days": "Afspraken verder vooruit worden gesynchroniseerd zodra ze binnen dit aantal dagen vallen.",
           "ignore_schedule_warnings": "Uit: BrandweerRooster weigert zo'n wijziging en je krijgt een melding.",
-          "default_availability": "Afspraken waarvan de titel niet zegt of je beschikbaar bent, zoals \"Tandarts\"."
+          "default_availability": "Afspraken waarvan de titel niet zegt of je beschikbaar bent, zoals \"Tandarts\".",
+          "show_unavailable": "Uit: de agenda laat alleen zien wanneer je beschikbaar bent; geen afspraak betekent niet beschikbaar. Een afspraak verwijderen of korter maken maakt je voor die tijd niet beschikbaar."
         }
       },
       "reauth_confirm": {
@@ -166,14 +176,16 @@
           "membership": "Post",
           "lookahead_days": "Dagen vooruit",
           "default_availability": "Andere afspraken",
-          "ignore_schedule_warnings": "Ook wijzigingen opslaan waardoor de post onderbezet raakt"
+          "ignore_schedule_warnings": "Ook wijzigingen opslaan waardoor de post onderbezet raakt",
+          "show_unavailable": "Laat zien wanneer ik niet beschikbaar ben"
         },
         "data_description": {
           "both_ways": "Je beschikbaarheid wordt afspraken in de agenda; wijzig je ze daar, dan verandert je beschikbaarheid mee. Uit: alleen afspraken die je zelf toevoegt worden gelezen.",
           "membership": "De post waarvan de afspraken je beschikbaarheid wijzigen.",
           "lookahead_days": "Afspraken verder vooruit worden gesynchroniseerd zodra ze binnen dit aantal dagen vallen.",
           "ignore_schedule_warnings": "Uit: BrandweerRooster weigert zo'n wijziging en je krijgt een melding.",
-          "default_availability": "Afspraken waarvan de titel niet zegt of je beschikbaar bent, zoals \"Tandarts\"."
+          "default_availability": "Afspraken waarvan de titel niet zegt of je beschikbaar bent, zoals \"Tandarts\".",
+          "show_unavailable": "Uit: de agenda laat alleen zien wanneer je beschikbaar bent; geen afspraak betekent niet beschikbaar. Een afspraak verwijderen of korter maken maakt je voor die tijd niet beschikbaar."
         }
       }
     },

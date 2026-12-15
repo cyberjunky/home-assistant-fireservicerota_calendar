@@ -26,9 +26,11 @@ from .const import (
     CONF_IGNORE_WARNINGS,
     CONF_LOOKAHEAD_DAYS,
     CONF_MEMBERSHIP,
+    CONF_SHOW_UNAVAILABLE,
     DEFAULT_DEFAULT_AVAILABILITY,
     DEFAULT_IGNORE_WARNINGS,
     DEFAULT_LOOKAHEAD_DAYS,
+    DEFAULT_SHOW_UNAVAILABLE,
     DOMAIN,
     IGNORE,
 )
@@ -58,6 +60,8 @@ class Settings:
     default_available: bool
     ignore_other_events: bool
     ignore_schedule_warnings: bool
+    # Whether the user's own calendar shows when the user is unavailable
+    show_unavailable: bool = True
 
 
 @dataclass(slots=True)
@@ -113,11 +117,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: FireServiceRotaCalendarC
         == AVAILABLE,
         ignore_other_events=options.get(CONF_DEFAULT_AVAILABILITY) == IGNORE,
         ignore_schedule_warnings=options.get(CONF_IGNORE_WARNINGS, DEFAULT_IGNORE_WARNINGS),
+        show_unavailable=options.get(CONF_SHOW_UNAVAILABLE, DEFAULT_SHOW_UNAVAILABLE),
     )
 
     sync = None
     source = open_calendar(hass, entry)
-    mirror = None
+    mirror = duty_mirror = None
     if source is not None and stations:
         membership_id = int(options.get(CONF_MEMBERSHIP, stations[0].membership_id))
         if membership_id not in coordinators:
@@ -127,7 +132,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: FireServiceRotaCalendarC
             membership_id = stations[0].membership_id
         if is_both_ways(options) and (two_way := open_two_way(hass, entry)) is not None:
             source = two_way
-            mirror = Mirror(hass, entry, api, codes, two_way, membership_id, settings)
+            duty = open_two_way(hass, entry, duty=True)
+            mirror = Mirror(
+                hass,
+                entry,
+                api,
+                codes,
+                two_way,
+                membership_id,
+                settings,
+                duty=None if duty is None else False,
+                show_unavailable=settings.show_unavailable,
+            )
+            if duty is not None:
+                duty_mirror = Mirror(
+                    hass, entry, api, codes, duty, membership_id, settings, duty=True
+                )
         sync = CalendarSync(
             hass,
             entry,
@@ -139,6 +159,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FireServiceRotaCalendarC
             settings=settings,
             coordinators=list(coordinators.values()),
             mirror=mirror,
+            duty_mirror=duty_mirror,
         )
     if mirror is None:
         # Both ways was switched off: take the availability out of the calendar again

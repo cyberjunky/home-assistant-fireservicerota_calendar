@@ -721,15 +721,17 @@ async def test_sign_in_with_google(
     """Sign in, choose the main calendar, and the availability is in it."""
     result = await _sign_in(hass, hass_client, account_step)
     assert result["step_id"] == "account_calendar"
-    [key] = result["data_schema"].schema
+    [key, _duty] = result["data_schema"].schema
     assert key.default() == CALENDAR
 
+    # Standby duty in a calendar of its own
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_ACCOUNT_CALENDAR: CALENDAR}
+        result["flow_id"], {CONF_ACCOUNT_CALENDAR: CALENDAR, "duty_calendar": "c_bwr"}
     )
     assert result["step_id"] == "settings"
     suggested = {str(k): k.description for k in result["data_schema"].schema}
     assert suggested[CONF_DEFAULT_AVAILABILITY] == {"suggested_value": "ignore"}
+    assert "show_unavailable" in suggested
 
     settings = {
         k: v for k, v in OPTIONS.items() if k not in (CONF_SOURCE_TYPE, CONF_ACCOUNT_CALENDAR)
@@ -737,8 +739,13 @@ async def test_sign_in_with_google(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], settings)
     assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert loaded_entry.options == OPTIONS
+    assert loaded_entry.options == {
+        **OPTIONS,
+        "duty_calendar": "c_bwr",
+        "show_unavailable": True,
+    }
     assert google.shown() == BLOCKS
+    assert loaded_entry.runtime_data.sync.duty_mirror is not None
 
     # Signing in again may leave the secret empty
     flow = await loaded_entry.start_reauth_flow(hass, data={"reauth_calendar": "google_account"})
@@ -788,3 +795,110 @@ async def test_outlook_asks_for_its_own_permissions(
     url = urlsplit(result["url"])
     assert url.hostname == "login.microsoftonline.com"
     assert parse_qs(url.query)["scope"] == ["offline_access Calendars.ReadWrite"]
+
+
+async def _setup(hass: HomeAssistant, entry: MockConfigEntry, **options: Any) -> None:
+    hass.config_entries.async_update_entry(entry, options={**OPTIONS, **options})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_only_available_is_shown(
+    hass: HomeAssistant, google: FakeGoogle, schedule: FakeSchedule, google_entry, freezer
+) -> None:
+    """Without unavailable events, deleting an available event makes the user unavailable."""
+    schedule.set(7, at(13, 14), at(13, 16), False)
+    await _setup(hass, google_entry, show_unavailable=False)
+    assert google.shown()[1:3] == [
+        ("Available", at(13, 12), at(13, 14)),
+        ("Available", at(13, 16), at(13, 18)),
+    ]
+
+    # Available in the gap, from an event of the user
+    mine = google.add("Beschikbaar", at(13, 14), at(13, 16))
+    await _sync(hass, freezer)
+    assert schedule.changes == [(at(13, 14), at(13, 16), True, None)]
+
+    # Gone again: unavailable, though the recurring schedule says available
+    del google.events[mine]
+    await _sync(hass, freezer)
+    assert schedule.changes == [(at(13, 14), at(13, 16), False, None)]
+    assert google.shown()[1:3] == [
+        ("Available", at(13, 12), at(13, 14)),
+        ("Available", at(13, 16), at(13, 18)),
+    ]
+
+    # An available change of the user's own, deleted: unavailable too
+    schedule.set(7, at(14, 18), at(14, 20), True)
+    await _sync(hass, freezer)
+    assert google.shown()[-1] == ("Available", at(14, 12), at(14, 20))
+    schedule.changes.clear()
+    google.move(google.find(at(14, 12)), at(14, 12), at(14, 16))
+    await _sync(hass, freezer)
+    assert google.shown()[-1] == ("Available", at(14, 12), at(14, 16))
+    assert (at(14, 16), at(14, 20), False, None) in schedule.changes
+
+
+async def test_unavailable_is_shown_by_default(
+    hass: HomeAssistant, google: FakeGoogle, schedule: FakeSchedule, google_entry
+) -> None:
+    """As before: unavailable periods are events too."""
+    schedule.set(7, at(13, 14), at(13, 16), False)
+    await _setup(hass, google_entry)
+    assert ("Unavailable", at(13, 14), at(13, 16)) in google.shown()
+
+
+async def test_standby_duty_in_a_calendar_of_its_own(
+    hass: HomeAssistant,
+    google: FakeGoogle,
+    schedule: FakeSchedule,
+    google_entry,
+    notifications,
+    freezer,
+) -> None:
+    """Standby duty goes to its own calendar, where the user's events change nothing."""
+    schedule.standby = [ScheduleInterval(at(14, 20), at(14, 23), True, IntervalKind.STANDBY_DUTY)]
+    await _setup(hass, google_entry, duty_calendar="c_bwr")
+    assert google.shown() == BLOCKS
+    duty = google.calendars["c_bwr"]
+    assert [e["summary"] for e in duty.values()] == ["Standby duty"]
+
+    google._store(
+        "c_bwr",
+        {
+            "id": "mine",
+            "summary": "Niet beschikbaar",
+            "start": {"dateTime": at(13, 12).isoformat()},
+            "end": {"dateTime": at(13, 18).isoformat()},
+        },
+    )
+    [duty_id] = [k for k in duty if k != "mine"]
+    del duty[duty_id]
+    await _sync(hass, freezer)
+    assert schedule.changes == []
+    assert sorted(e["summary"] for e in duty.values()) == ["Niet beschikbaar", "Standby duty"]
+    assert len(notifications) == 1
+
+    # Removed: the availability leaves both calendars
+    await hass.config_entries.async_remove(google_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert google.shown() == []
+    assert list(duty) == ["mine"]
+
+
+async def test_standby_duty_is_not_changed_by_events(
+    hass: HomeAssistant, google: FakeGoogle, schedule: FakeSchedule, synced, notifications, freezer
+) -> None:
+    """An event over standby duty changes only the time around it."""
+    schedule.standby = [ScheduleInterval(at(14, 20), at(14, 23), True, IntervalKind.STANDBY_DUTY)]
+    google.add("Niet beschikbaar", at(14, 19), at(14, 23))
+    google.add("Niet beschikbaar", at(13, 20), at(13, 22))
+    google.add("Vakantie", at(14, 20), at(14, 22))
+    schedule.standby.append(
+        ScheduleInterval(at(13, 20), at(13, 22), True, IntervalKind.STANDBY_DUTY)
+    )
+    await _sync(hass, freezer)
+    assert schedule.changes == [(at(14, 19), at(14, 20), False, None)]
+    # The events that are only standby duty are refused
+    [message] = [n["message"] for n in notifications.values()]
+    assert message.count("\n- ") == 2

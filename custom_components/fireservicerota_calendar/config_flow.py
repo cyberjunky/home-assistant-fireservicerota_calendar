@@ -68,16 +68,19 @@ from .const import (
     CONF_CLIENT_ID,
     CONF_CLIENT_SECRET,
     CONF_DEFAULT_AVAILABILITY,
+    CONF_DUTY_CALENDAR,
     CONF_ICS_URL,
     CONF_IGNORE_WARNINGS,
     CONF_LOOKAHEAD_DAYS,
     CONF_MEMBERSHIP,
     CONF_OAUTH_TOKEN,
+    CONF_SHOW_UNAVAILABLE,
     CONF_SOURCE_CALENDAR,
     CONF_SOURCE_TYPE,
     DEFAULT_DEFAULT_AVAILABILITY,
     DEFAULT_IGNORE_WARNINGS,
     DEFAULT_LOOKAHEAD_DAYS,
+    DEFAULT_SHOW_UNAVAILABLE,
     DEFAULT_URL,
     DOMAIN,
     ICLOUD_CALDAV_URL,
@@ -137,6 +140,7 @@ PLACEHOLDERS = {
 
 SETTINGS_KEYS = (
     CONF_BOTH_WAYS,
+    CONF_SHOW_UNAVAILABLE,
     CONF_MEMBERSHIP,
     CONF_LOOKAHEAD_DAYS,
     CONF_DEFAULT_AVAILABILITY,
@@ -163,9 +167,32 @@ def _refused_error(url: str) -> str:
     return "link_refused"
 
 
+def _calendar_schema(
+    key: str, calendars: list[tuple[str, str]], current: Mapping[str, Any]
+) -> vol.Schema:
+    """The calendar for the availability, and an optional one for standby duty."""
+    ids = [calendar_id for calendar_id, _ in calendars]
+    default = current.get(key) if current.get(key) in ids else ids[0]
+    duty = current.get(CONF_DUTY_CALENDAR)
+    options = [SelectOptionDict(value=calendar_id, label=name) for calendar_id, name in calendars]
+    return vol.Schema(
+        {
+            vol.Required(key, default=default): SelectSelector(
+                SelectSelectorConfig(options=options, mode=SelectSelectorMode.LIST)
+            ),
+            vol.Optional(
+                CONF_DUTY_CALENDAR,
+                description={"suggested_value": duty} if duty in ids else None,
+            ): SelectSelector(
+                SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN)
+            ),
+        }
+    )
+
+
 def _calendar_of(options: Mapping[str, Any]) -> tuple[Any, ...]:
     """Which calendar the options are about."""
-    keys = (CONF_SOURCE_TYPE, CONF_ACCOUNT_CALENDAR, CONF_CALDAV_CALENDAR)
+    keys = (CONF_SOURCE_TYPE, CONF_ACCOUNT_CALENDAR, CONF_CALDAV_CALENDAR, CONF_DUTY_CALENDAR)
     return tuple(options.get(key) for key in keys)
 
 
@@ -174,6 +201,10 @@ def _settings_schema(stations: list[Station], kind: str | None) -> vol.Schema:
     both_ways: dict[Any, Any] = {}
     if kind in DAV_SOURCES:
         both_ways[vol.Required(CONF_BOTH_WAYS, default=True)] = BooleanSelector()
+    if kind in DAV_SOURCES or kind in PROVIDERS:
+        both_ways[vol.Required(CONF_SHOW_UNAVAILABLE, default=DEFAULT_SHOW_UNAVAILABLE)] = (
+            BooleanSelector()
+        )
     return vol.Schema(
         {
             **both_ways,
@@ -454,20 +485,12 @@ class FireServiceRotaCalendarConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             self._sync = {CONF_SOURCE_TYPE: self._provider.key, **user_input}
             return await self.async_step_settings()
-        calendars = self._account_calendars
-        current = self._current().get(CONF_ACCOUNT_CALENDAR)
-        default = current if current in {c.id for c in calendars} else calendars[0].id
         return self.async_show_form(
             step_id="account_calendar",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_ACCOUNT_CALENDAR, default=default): SelectSelector(
-                        SelectSelectorConfig(
-                            options=[SelectOptionDict(value=c.id, label=c.name) for c in calendars],
-                            mode=SelectSelectorMode.LIST,
-                        )
-                    )
-                }
+            data_schema=_calendar_schema(
+                CONF_ACCOUNT_CALENDAR,
+                [(c.id, c.name) for c in self._account_calendars],
+                self._current(),
             ),
         )
 
@@ -585,19 +608,12 @@ class FireServiceRotaCalendarConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Which calendar of the account."""
         if user_input is not None:
-            self._sync[CONF_CALDAV_CALENDAR] = user_input[CONF_CALDAV_CALENDAR]
+            self._sync.update(user_input)
             return await self.async_step_settings()
-        options = [SelectOptionDict(value=c.url, label=c.name) for c in self._calendars]
-        current = self._current().get(CONF_CALDAV_CALENDAR)
-        default = current if current in {c.url for c in self._calendars} else options[0]["value"]
         return self.async_show_form(
             step_id="caldav_calendar",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_CALDAV_CALENDAR, default=default): SelectSelector(
-                        SelectSelectorConfig(options=options, mode=SelectSelectorMode.LIST)
-                    )
-                }
+            data_schema=_calendar_schema(
+                CONF_CALDAV_CALENDAR, [(c.url, c.name) for c in self._calendars], self._current()
             ),
         )
 
